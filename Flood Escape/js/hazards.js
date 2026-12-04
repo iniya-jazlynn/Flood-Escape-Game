@@ -1,0 +1,317 @@
+// js/hazards.js — Dynamic Hazards & Moving Platforms for Flood Escape
+window.FloodEscape = window.FloodEscape || {};
+
+(function (FE) {
+  const { circleRectOverlap, aabbOverlap } = FE.Physics;
+
+  class MovingPlatform {
+    constructor(cfg) {
+      this.x = cfg.x;
+      this.y = cfg.y;
+      this.startX = cfg.x;
+      this.startY = cfg.y;
+      this.endX = cfg.endX !== undefined ? cfg.endX : cfg.x;
+      this.endY = cfg.endY !== undefined ? cfg.endY : cfg.y;
+      this.w = cfg.w;
+      this.h = cfg.h || 18;
+      this.speed = cfg.speed || 1.2; // cycles/radian speed
+      this.phase = cfg.phase || 0;
+      this.time = 0;
+      this.dx = 0;
+      this.dy = 0;
+      this.oneWay = cfg.oneWay !== false;
+    }
+
+    update(dt) {
+      const prevX = this.x;
+      const prevY = this.y;
+      this.time += dt * this.speed;
+      // Smooth sine easing between start and end
+      const t = 0.5 - 0.5 * Math.cos(this.time + this.phase);
+      this.x = this.startX + (this.endX - this.startX) * t;
+      this.y = this.startY + (this.endY - this.startY) * t;
+      this.dx = this.x - prevX;
+      this.dy = this.y - prevY;
+    }
+
+    render(ctx) {
+      // Guide rail
+      ctx.save();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(this.startX + this.w * 0.5, this.startY + this.h * 0.5);
+      ctx.lineTo(this.endX + this.w * 0.5, this.endY + this.h * 0.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Platform chassis
+      const grad = ctx.createLinearGradient(this.x, this.y, this.x, this.y + this.h);
+      grad.addColorStop(0, '#334155');
+      grad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(this.x, this.y, this.w, this.h);
+
+      // Top trim & safety chevrons
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(this.x, this.y, this.w, 3);
+
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(this.x, this.y, this.w, this.h);
+
+      // Indicator LEDs
+      ctx.fillStyle = '#22d3ee';
+      ctx.beginPath();
+      ctx.arc(this.x + 10, this.y + this.h * 0.55, 3, 0, Math.PI * 2);
+      ctx.arc(this.x + this.w - 10, this.y + this.h * 0.55, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  class TimedBarrier {
+    constructor(cfg) {
+      this.x = cfg.x;
+      this.y = cfg.y;
+      this.w = cfg.w;
+      this.h = cfg.h;
+      this.offDuration = cfg.offDuration || 1.7;
+      this.warnDuration = cfg.warnDuration || 0.85;
+      this.onDuration = cfg.onDuration || 1.4;
+      this.cycleLength = this.offDuration + this.warnDuration + this.onDuration;
+      this.timer = cfg.offset || 0;
+      this.state = 'off'; // 'off' | 'warn' | 'on'
+      this.orientation = cfg.w >= cfg.h ? 'horizontal' : 'vertical';
+    }
+
+    update(dt) {
+      this.timer = (this.timer + dt) % this.cycleLength;
+      if (this.timer < this.offDuration) {
+        this.state = 'off';
+      } else if (this.timer < this.offDuration + this.warnDuration) {
+        this.state = 'warn';
+      } else {
+        this.state = 'on';
+      }
+    }
+
+    checkCollision(playerRect) {
+      if (this.state !== 'on') return false;
+      // Slightly inset hitbox for fairness
+      const inset = 3;
+      const hazardRect = {
+        x: this.x + inset,
+        y: this.y + inset,
+        w: Math.max(4, this.w - inset * 2),
+        h: Math.max(4, this.h - inset * 2)
+      };
+      return aabbOverlap(playerRect, hazardRect);
+    }
+
+    render(ctx, time) {
+      ctx.save();
+      // Emitter sockets at ends
+      ctx.fillStyle = '#334155';
+      if (this.orientation === 'horizontal') {
+        ctx.fillRect(this.x - 4, this.y - 4, 8, this.h + 8);
+        ctx.fillRect(this.x + this.w - 4, this.y - 4, 8, this.h + 8);
+      } else {
+        ctx.fillRect(this.x - 4, this.y - 4, this.w + 8, 8);
+        ctx.fillRect(this.x - 4, this.y + this.h - 4, this.w + 8, 8);
+      }
+
+      if (this.state === 'off') {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+        ctx.setLineDash([4, 6]);
+        ctx.strokeRect(this.x, this.y, this.w, this.h);
+      } else if (this.state === 'warn') {
+        const pulse = 0.4 + 0.5 * Math.abs(Math.sin(time * 16));
+        ctx.fillStyle = `rgba(245, 158, 11, ${pulse * 0.45})`;
+        ctx.fillRect(this.x, this.y, this.w, this.h);
+        ctx.strokeStyle = `rgba(251, 191, 36, ${pulse})`;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(this.x, this.y, this.w, this.h);
+      } else {
+        // Active lethal plasma/steam arc
+        const flicker = 0.8 + 0.2 * Math.sin(time * 40);
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = `rgba(239, 68, 68, ${0.85 * flicker})`;
+        ctx.fillRect(this.x, this.y, this.w, this.h);
+
+        ctx.fillStyle = 'rgba(254, 226, 226, 0.9)';
+        if (this.orientation === 'horizontal') {
+          ctx.fillRect(this.x, this.y + this.h * 0.35, this.w, this.h * 0.3);
+        } else {
+          ctx.fillRect(this.x + this.w * 0.35, this.y, this.w * 0.3, this.h);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  class RotatingHazard {
+    constructor(cfg) {
+      this.cx = cfg.cx;
+      this.cy = cfg.cy;
+      this.radius = cfg.radius || 32;
+      this.speed = cfg.speed || 2.8; // rad/s
+      this.angle = cfg.angle || 0;
+      this.blades = cfg.blades || 4;
+      this.type = cfg.type || 'saw'; // 'saw' | 'sweep'
+    }
+
+    update(dt) {
+      this.angle += this.speed * dt;
+    }
+
+    checkCollision(playerRect) {
+      if (this.type === 'saw') {
+        return circleRectOverlap(this.cx, this.cy, this.radius * 0.82, playerRect);
+      }
+      // Sweep hazard: check hub + blade points along both arms
+      if (circleRectOverlap(this.cx, this.cy, 12, playerRect)) return true;
+      const samples = 5;
+      for (let b = 0; b < 2; b++) {
+        const theta = this.angle + b * Math.PI;
+        for (let i = 1; i <= samples; i++) {
+          const dist = (this.radius * i) / samples;
+          const px = this.cx + Math.cos(theta) * dist;
+          const py = this.cy + Math.sin(theta) * dist;
+          if (circleRectOverlap(px, py, 7, playerRect)) return true;
+        }
+      }
+      return false;
+    }
+
+    render(ctx) {
+      ctx.save();
+      ctx.translate(this.cx, this.cy);
+
+      // Subtle danger radius ring
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.rotate(this.angle);
+
+      if (this.type === 'saw') {
+        // Serrated hazard rotor
+        const teeth = 10;
+        ctx.beginPath();
+        for (let i = 0; i < teeth * 2; i++) {
+          const r = i % 2 === 0 ? this.radius : this.radius * 0.72;
+          const a = (i / (teeth * 2)) * Math.PI * 2;
+          const x = Math.cos(a) * r;
+          const y = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = '#991b1b';
+        ctx.fill();
+        ctx.strokeStyle = '#f87171';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else {
+        // Sweeping double-arm hazard bar
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-this.radius, -6, this.radius * 2, 12);
+        ctx.fillStyle = '#fef2f2';
+        ctx.fillRect(-this.radius + 4, -2, this.radius * 2 - 8, 4);
+        ctx.shadowBlur = 0;
+      }
+
+      // Central hub
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fillStyle = '#1e293b';
+      ctx.fill();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
+  class MovingHazardBlock {
+    constructor(cfg) {
+      this.x = cfg.x;
+      this.y = cfg.y;
+      this.startX = cfg.x;
+      this.startY = cfg.y;
+      this.endX = cfg.endX !== undefined ? cfg.endX : cfg.x;
+      this.endY = cfg.endY !== undefined ? cfg.endY : cfg.y;
+      this.w = cfg.w || 42;
+      this.h = cfg.h || 42;
+      this.speed = cfg.speed || 1.8;
+      this.phase = cfg.phase || 0;
+      this.time = 0;
+    }
+
+    update(dt) {
+      this.time += dt * this.speed;
+      const t = 0.5 - 0.5 * Math.cos(this.time + this.phase);
+      this.x = this.startX + (this.endX - this.startX) * t;
+      this.y = this.startY + (this.endY - this.startY) * t;
+    }
+
+    checkCollision(playerRect) {
+      const inset = 4;
+      return aabbOverlap(playerRect, {
+        x: this.x + inset,
+        y: this.y + inset,
+        w: this.w - inset * 2,
+        h: this.h - inset * 2
+      });
+    }
+
+    render(ctx) {
+      ctx.save();
+      // Track line
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.22)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(this.startX + this.w * 0.5, this.startY + this.h * 0.5);
+      ctx.lineTo(this.endX + this.w * 0.5, this.endY + this.h * 0.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Hazard body
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(this.x, this.y, this.w, this.h);
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(this.x, this.y, this.w, this.h);
+
+      // Diagonal hazard stripes
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(this.x + 4, this.y + 4, this.w - 8, 5);
+      ctx.fillRect(this.x + 4, this.y + this.h - 9, this.w - 8, 5);
+
+      // Center warning core
+      ctx.fillStyle = '#fca5a5';
+      ctx.beginPath();
+      ctx.arc(this.x + this.w * 0.5, this.y + this.h * 0.5, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  FE.Hazards = {
+    MovingPlatform,
+    TimedBarrier,
+    RotatingHazard,
+    MovingHazardBlock
+  };
+})(window.FloodEscape);

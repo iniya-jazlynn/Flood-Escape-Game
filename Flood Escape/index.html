@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0158: FLOOD ESCAPE — 2D Survival Platformer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <div id="stage-container">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+      <!-- Danger Vignette Overlay -->
+      <div id="danger-vignette" class="hidden" aria-hidden="true"></div>
+
+      <!-- In-Game HUD -->
+      <div id="hud" class="hidden">
+        <div class="hud-top">
+          <div class="hud-left">
+            <div class="hud-card level-badge">
+              <span class="hud-label">SECTOR</span>
+              <span id="hud-level-name" class="hud-value">L1: FLOOD WARNING</span>
+            </div>
+            <div class="hud-card objective-card">
+              <span class="hud-label">OBJECTIVE</span>
+              <div id="hud-objective-text" class="hud-objective-list"></div>
+            </div>
+          </div>
+
+          <div class="hud-center">
+            <div id="hud-warning-banner" class="warning-banner hidden">
+              <span class="warning-dot"></span>
+              <span id="hud-warning-text">WATER RISING NEARBY</span>
+            </div>
+          </div>
+
+          <div class="hud-right">
+            <div class="hud-card stat-card">
+              <span class="hud-label">TIME</span>
+              <span id="hud-timer" class="hud-value mono">00:00.0</span>
+            </div>
+            <div class="hud-card stat-card">
+              <span class="hud-label">SCORE</span>
+              <span id="hud-score" class="hud-value mono">0000</span>
+            </div>
+            <button id="btn-hud-pause" class="hud-icon-btn" title="Pause (ESC)" aria-label="Pause Game">
+              <span class="pause-bars"><span></span><span></span></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Vertical Flood Depth Gauge -->
+        <div class="hud-water-gauge" aria-label="Water Level Indicator">
+          <div class="gauge-header">FLOOD</div>
+          <div class="gauge-track">
+            <div id="gauge-water-fill" class="gauge-water-fill"></div>
+            <div id="gauge-exit-marker" class="gauge-marker exit-marker" title="Escape Point">E</div>
+            <div id="gauge-player-marker" class="gauge-marker player-marker" title="You">P</div>
+          </div>
+          <div class="gauge-readout">
+            <div class="gauge-metric">
+              <span class="metric-label">LVL</span>
+              <span id="hud-water-height" class="metric-val mono">0.0m</span>
+            </div>
+            <div class="gauge-metric">
+              <span class="metric-label">GAP</span>
+              <span id="hud-water-gap" class="metric-val mono safe">+0.0m</span>
+            </div>
+            <div id="hud-water-status" class="water-status-pill safe">SAFE</div>
+          </div>
+        </div>
+
+        <div class="hud-bottom-hint">
+          <span>A/D or Arrows: Move</span>
+          <span>SPACE: Jump</span>
+          <span>W/Up: Climb</span>
+          <span>R: Restart</span>
+          <span>ESC: Pause</span>
+        </div>
+      </div>
+
+      <!-- Main Menu -->
+      <section id="screen-main-menu" class="overlay-screen">
+        <div class="menu-panel hero-panel">
+          <div class="game-tag">SURVIVAL PROTOCOL // G0158</div>
+          <h1 class="game-title">FLOOD<span>ESCAPE</span></h1>
+          <p class="game-subtitle">Ascend the flooded tower. Outclimb the rising surge. Survive every floor.</p>
+
+          <div class="menu-actions">
+            <button id="btn-play" class="btn btn-primary btn-lg">PLAY GAME</button>
+            <button id="btn-level-select" class="btn btn-secondary">LEVEL SELECTION</button>
+            <button id="btn-how-to-play" class="btn btn-secondary">HOW TO PLAY</button>
+            <div class="menu-row-2">
+              <button id="btn-settings" class="btn btn-ghost">SETTINGS</button>
+              <button id="btn-credits" class="btn btn-ghost">CREDITS</button>
+            </div>
+          </div>
+
+          <div class="menu-footer-stats" id="menu-best-summary"></div>
+        </div>
+      </section>
+
+      <!-- Level Selection -->
+      <section id="screen-level-select" class="overlay-screen hidden">
+        <div class="menu-panel wide-panel">
+          <div class="panel-header">
+            <span class="game-tag">DEPLOYMENT SECTORS</span>
+            <h2>SELECT LEVEL</h2>
+          </div>
+
+          <div class="level-cards">
+            <article class="level-card" data-level="1">
+              <div class="level-card-top">
+                <span class="level-num">LEVEL 01</span>
+                <span id="l1-status-badge" class="status-badge unlocked">UNLOCKED</span>
+              </div>
+              <h3>FLOOD WARNING</h3>
+              <p class="level-desc">
+                Learn vertical survival inside the flooded maintenance shaft. Overcome static blockades, activate the Stairwell Override, and reach the Level 1 Emergency Hatch.
+              </p>
+              <div class="level-meta">
+                <div><span>BEST SCORE</span><strong id="l1-best-score">--</strong></div>
+                <div><span>BEST TIME</span><strong id="l1-best-time">--</strong></div>
+              </div>
+              <button id="btn-start-l1" class="btn btn-primary">DEPLOY LEVEL 1</button>
+            </article>
+
+            <article class="level-card" id="card-level-2" data-level="2">
+              <div class="level-card-top">
+                <span class="level-num">LEVEL 02</span>
+                <span id="l2-status-badge" class="status-badge locked">LOCKED</span>
+              </div>
+              <h3>FLOOD CRISIS</h3>
+              <p class="level-desc">
+                High-pressure ascent with moving lifts, timed steam arcs, and rotating turbines. Activate BOTH the West Relay and East Valve to unseal the Rooftop Helipad.
+              </p>
+              <div class="level-meta">
+                <div><span>BEST SCORE</span><strong id="l2-best-score">--</strong></div>
+                <div><span>BEST TIME</span><strong id="l2-best-time">--</strong></div>
+              </div>
+              <button id="btn-start-l2" class="btn btn-primary" disabled>COMPLETE L1 TO UNLOCK</button>
+            </article>
+          </div>
+
+          <div class="panel-footer">
+            <button id="btn-back-from-levels" class="btn btn-ghost">BACK TO MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- How To Play -->
+      <section id="screen-instructions" class="overlay-screen hidden">
+        <div class="menu-panel wide-panel">
+          <div class="panel-header">
+            <span class="game-tag">SURVIVAL MANUAL</span>
+            <h2>HOW TO PLAY</h2>
+          </div>
+
+          <div class="instructions-grid">
+            <div class="info-box">
+              <h3>CONTROLS</h3>
+              <ul class="controls-list">
+                <li><kbd>A</kbd> / <kbd>←</kbd> <span>Move Left</span></li>
+                <li><kbd>D</kbd> / <kbd>→</kbd> <span>Move Right</span></li>
+                <li><kbd>SPACE</kbd> <span>Jump (hold for higher jump)</span></li>
+                <li><kbd>W</kbd> / <kbd>↑</kbd> <span>Climb Ladders &amp; Move Upward</span></li>
+                <li><kbd>S</kbd> / <kbd>↓</kbd> <span>Climb Down / Drop Through Thin Catwalk</span></li>
+                <li><kbd>R</kbd> <span>Quick Restart Current Level</span></li>
+                <li><kbd>ESC</kbd> <span>Pause / Resume</span></li>
+              </ul>
+            </div>
+
+            <div class="info-box">
+              <h3>SURVIVAL RULES</h3>
+              <ul class="rules-list">
+                <li><strong>Outclimb the Flood:</strong> Water rises continuously from the basement. Watch the right-side Flood Gauge and warning alarms.</li>
+                <li><strong>Complete Objectives:</strong> Interact automatically by reaching glowing control consoles/valves to unlock escape doors.</li>
+                <li><strong>Level 2 Dual Targets:</strong> Choose your order between the West Relay &amp; East Valve—both are needed to unseal the Roof Escape.</li>
+                <li><strong>Avoid Hazards:</strong> Red/amber steam vents, electric arcs, and spinning turbines are lethal.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="panel-footer">
+            <button id="btn-back-from-instructions" class="btn btn-primary">GOT IT</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section id="screen-settings" class="overlay-screen hidden">
+        <div class="menu-panel">
+          <div class="panel-header">
+            <span class="game-tag">SYSTEM PREFERENCES</span>
+            <h2>SETTINGS</h2>
+          </div>
+
+          <div class="settings-list">
+            <div class="setting-row">
+              <label for="setting-music-vol">Music Volume <span id="val-music-vol" class="mono">70%</span></label>
+              <input id="setting-music-vol" type="range" min="0" max="100" value="70" />
+            </div>
+
+            <div class="setting-row">
+              <label for="setting-sfx-vol">SFX Volume <span id="val-sfx-vol" class="mono">80%</span></label>
+              <input id="setting-sfx-vol" type="range" min="0" max="100" value="80" />
+            </div>
+
+            <div class="setting-row toggle-row">
+              <span>Mute All Audio</span>
+              <button id="btn-toggle-mute" class="btn btn-toggle" aria-pressed="false">OFF</button>
+            </div>
+
+            <div class="setting-row toggle-row">
+              <span>Display Mode</span>
+              <button id="btn-toggle-fullscreen" class="btn btn-secondary">FULLSCREEN</button>
+            </div>
+
+            <div class="setting-row toggle-row">
+              <span>Reset Saved Progress</span>
+              <button id="btn-reset-progress" class="btn btn-danger-outline">RESET DATA</button>
+            </div>
+          </div>
+
+          <div class="panel-footer">
+            <button id="btn-back-from-settings" class="btn btn-primary">SAVE &amp; BACK</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Credits -->
+      <section id="screen-credits" class="overlay-screen hidden">
+        <div class="menu-panel">
+          <div class="panel-header">
+            <span class="game-tag">PROJECT DOSSIER</span>
+            <h2>CREDITS</h2>
+          </div>
+
+          <div class="credits-body">
+            <p class="credits-lead"><strong>G0158: FLOOD ESCAPE</strong></p>
+            <p>A 2D vertical survival platformer built with pure HTML5 Canvas, CSS3, Vanilla JavaScript, and Web Audio API procedural synthesis.</p>
+            <div class="credits-grid">
+              <div><span>Design &amp; Engineering</span><strong>Flood Escape Studio</strong></div>
+              <div><span>Physics &amp; Water Engine</span><strong>Custom 60FPS Delta-Time Sim</strong></div>
+              <div><span>Audio Synthesis</span><strong>Procedural Web Audio Engine</strong></div>
+              <div><span>Visuals &amp; Animation</span><strong>100% Procedural Canvas 2D</strong></div>
+            </div>
+          </div>
+
+          <div class="panel-footer">
+            <button id="btn-back-from-credits" class="btn btn-primary">BACK TO MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Menu -->
+      <section id="screen-pause" class="overlay-screen hidden">
+        <div class="menu-panel compact-panel">
+          <div class="game-tag">SIMULATION PAUSED</div>
+          <h2>PAUSED</h2>
+          <p class="pause-note">Rising water and survival timer are frozen.</p>
+          <div class="menu-actions">
+            <button id="btn-resume" class="btn btn-primary">RESUME</button>
+            <button id="btn-pause-restart" class="btn btn-secondary">RESTART LEVEL</button>
+            <button id="btn-pause-settings" class="btn btn-ghost">SETTINGS</button>
+            <button id="btn-pause-menu" class="btn btn-ghost">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Screen -->
+      <section id="screen-gameover" class="overlay-screen hidden">
+        <div class="menu-panel compact-panel danger-panel">
+          <div class="game-tag danger-tag">SURVIVAL FAILED</div>
+          <h2>WIPED OUT</h2>
+          <p id="gameover-reason" class="fail-reason">The floodwater overtook you.</p>
+
+          <div class="result-stats">
+            <div class="result-item">
+              <span>FINAL SCORE</span>
+              <strong id="go-score" class="mono">0</strong>
+            </div>
+            <div class="result-item">
+              <span>SURVIVAL TIME</span>
+              <strong id="go-time" class="mono">00:00.0</strong>
+            </div>
+          </div>
+
+          <div class="menu-actions">
+            <button id="btn-retry" class="btn btn-primary">RETRY LEVEL (R)</button>
+            <button id="btn-go-menu" class="btn btn-ghost">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Complete Screen -->
+      <section id="screen-level-complete" class="overlay-screen hidden">
+        <div class="menu-panel compact-panel success-panel">
+          <div class="game-tag success-tag">SECTOR CLEARED</div>
+          <h2 id="lc-title">LEVEL 1 COMPLETE</h2>
+          <p id="lc-subtitle" class="success-sub">You reached the Emergency Hatch before the surge!</p>
+
+          <div class="result-stats">
+            <div class="result-item">
+              <span>FINAL SCORE</span>
+              <strong id="lc-score" class="mono">0</strong>
+            </div>
+            <div class="result-item">
+              <span>CLEAR TIME</span>
+              <strong id="lc-time" class="mono">00:00.0</strong>
+            </div>
+          </div>
+          <div id="lc-record-badge" class="record-badge hidden">NEW PERSONAL RECORD!</div>
+
+          <div class="menu-actions">
+            <button id="btn-next-level" class="btn btn-primary">NEXT LEVEL: FLOOD CRISIS</button>
+            <button id="btn-lc-replay" class="btn btn-secondary">REPLAY LEVEL</button>
+            <button id="btn-lc-menu" class="btn btn-ghost">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Final Victory Screen -->
+      <section id="screen-victory" class="overlay-screen hidden">
+        <div class="menu-panel hero-panel success-panel">
+          <div class="game-tag success-tag">EVACUATION SUCCESSFUL</div>
+          <h2 class="victory-heading">ESCAPED THE FLOOD!</h2>
+          <p class="success-sub">
+            You outclimbed the surge through both sectors, restored emergency systems, and reached the Rooftop Helipad alive!
+          </p>
+
+          <div class="result-stats victory-stats">
+            <div class="result-item">
+              <span>LEVEL 2 SCORE</span>
+              <strong id="vic-score" class="mono">0</strong>
+            </div>
+            <div class="result-item">
+              <span>CLEAR TIME</span>
+              <strong id="vic-time" class="mono">00:00.0</strong>
+            </div>
+            <div class="result-item">
+              <span>TOTAL CAMPAIGN</span>
+              <strong id="vic-total-score" class="mono">0</strong>
+            </div>
+          </div>
+
+          <div class="menu-actions">
+            <button id="btn-vic-replay" class="btn btn-primary">PLAY AGAIN</button>
+            <button id="btn-vic-levels" class="btn btn-secondary">LEVEL SELECT</button>
+            <button id="btn-vic-menu" class="btn btn-ghost">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Core Modules (Ordered by dependency for seamless file:// and HTTP execution) -->
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/audioManager.js"></script>
+  <script defer src="js/inputManager.js"></script>
+  <script defer src="js/physics.js"></script>
+  <script defer src="js/waterSystem.js"></script>
+  <script defer src="js/hazards.js"></script>
+  <script defer src="js/objectiveSystem.js"></script>
+  <script defer src="js/scoreSystem.js"></script>
+  <script defer src="js/player.js"></script>
+  <script defer src="js/levels.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/game.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>
