@@ -131,6 +131,7 @@ window.FloodEscape = window.FloodEscape || {};
       click('btn-pause-settings', () => actions.onSettings('PAUSED'));
       click('btn-pause-menu', actions.onMainMenu);
 
+      click('btn-respawn-checkpoint', actions.onRespawnCheckpoint);
       click('btn-retry', actions.onRestart);
       click('btn-go-menu', actions.onMainMenu);
 
@@ -272,10 +273,14 @@ window.FloodEscape = window.FloodEscape || {};
       }
     }
 
-    showGameOver(reason, score, timeSec) {
+    showGameOver(reason, score, timeSec, canRespawn = false) {
       document.getElementById('gameover-reason').textContent = reason;
       document.getElementById('go-score').textContent = score;
       document.getElementById('go-time').textContent = ScoreSystem.formatTime(timeSec);
+      const respawnBtn = document.getElementById('btn-respawn-checkpoint');
+      if (respawnBtn) {
+        respawnBtn.classList.toggle('hidden', !canRespawn);
+      }
       this.showScreen('GAME_OVER');
     }
 

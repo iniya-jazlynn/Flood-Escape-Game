@@ -99,8 +99,8 @@ window.FloodEscape = window.FloodEscape || {};
         { x: 1135, y: 830, w: 36, h: 195 }
       ],
       checkpoints: [
-        { id: 'l1_cp1', y: 1785, label: '2F REACHED +150' },
-        { id: 'l1_cp2', y: 1025, label: '5F BULKHEAD +150' }
+        { id: 'l1_cp1', x: 295, y: 1785, spawnX: 250, spawnY: 1741, label: '2F REACHED +150' },
+        { id: 'l1_cp2', x: 1040, y: 1025, spawnX: 1000, spawnY: 981, label: '5F BULKHEAD +150' }
       ],
       objectives: [
         {
@@ -249,8 +249,8 @@ window.FloodEscape = window.FloodEscape || {};
         { x: 622, y: 1105, w: 36, h: 250 }
       ],
       checkpoints: [
-        { id: 'l2_cp1', y: 2345, label: '2F SECURITY DECK +150' },
-        { id: 'l2_cp2', y: 1355, label: 'AIRLOCK LEVEL +150' }
+        { id: 'l2_cp1', x: 350, y: 2345, spawnX: 358, spawnY: 2301, label: '2F SECURITY DECK +150' },
+        { id: 'l2_cp2', x: 540, y: 1355, spawnX: 555, spawnY: 1311, label: 'AIRLOCK LEVEL +150' }
       ],
       objectives: [
         {
@@ -332,7 +332,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.baseSolids = def.solids.map((s) => ({ ...s }));
       this.platforms = def.platforms.map((p) => ({ ...p }));
       this.ladders = def.ladders.map((l) => ({ ...l }));
-      this.checkpoints = def.checkpoints.map((c) => ({ ...c }));
+      this.checkpoints = def.checkpoints.map((c) => ({ ...c, reached: false }));
 
       this.movingPlatforms = def.movingPlatforms.map((cfg) => new MovingPlatform(cfg));
       this.timedBarriers = def.timedBarriers.map((cfg) => new TimedBarrier(cfg));
@@ -568,6 +568,27 @@ window.FloodEscape = window.FloodEscape || {};
           ctx.lineWidth = 2;
           ctx.strokeRect(s.x, s.y, s.w, s.h);
         }
+      }
+
+      // Checkpoint beacons
+      for (const cp of this.checkpoints) {
+        if (cp.x === undefined) continue;
+        ctx.save();
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(cp.x - 2, cp.y - 36, 4, 36);
+        ctx.fillStyle = cp.reached ? '#22d3ee' : '#64748b';
+        ctx.beginPath();
+        ctx.moveTo(cp.x + 2, cp.y - 36);
+        ctx.lineTo(cp.x + 22, cp.y - 29);
+        ctx.lineTo(cp.x + 2, cp.y - 22);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cp.x, cp.y - 38, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = cp.reached ? '#67e8f9' : '#f59e0b';
+        ctx.fill();
+        ctx.restore();
       }
 
       // Dynamic objects

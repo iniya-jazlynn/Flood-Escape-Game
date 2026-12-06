@@ -33,6 +33,8 @@ window.FloodEscape = window.FloodEscape || {};
       this.escapeTimer = 0;
       this.escapeWaterGapPx = 0;
       this.failReason = '';
+      this.lastFailMode = '';
+      this.activeCheckpoint = null;
       this.menuAnimTime = 0;
       this.lastWaterStatus = null;
       this.bannerToast = null;
@@ -83,6 +85,9 @@ window.FloodEscape = window.FloodEscape || {};
         },
         onRestart: () => {
           this.startLevel(this.currentLevelId);
+        },
+        onRespawnCheckpoint: () => {
+          this.respawnAtCheckpoint();
         }
       });
     }
@@ -124,6 +129,8 @@ window.FloodEscape = window.FloodEscape || {};
       this.escapeTimer = 0;
       this.escapeWaterGapPx = 0;
       this.failReason = '';
+      this.lastFailMode = '';
+      this.activeCheckpoint = null;
       this.bannerToast = null;
 
       this.setState('PLAYING');
@@ -261,6 +268,8 @@ window.FloodEscape = window.FloodEscape || {};
       // Checkpoints
       for (const cp of this.level.checkpoints) {
         if (this.player.y + this.player.h <= cp.y + 4) {
+          cp.reached = true;
+          this.activeCheckpoint = cp;
           if (this.score.awardCheckpoint(cp.id, 150)) {
             this.audio.playCheckpoint();
             this.bannerToast = { text: cp.label, color: '#38bdf8', life: 2.0 };
@@ -301,7 +310,34 @@ window.FloodEscape = window.FloodEscape || {};
       this.ui.updateHUD(this.level, this.player, waterStatus, this.objectives, this.score);
     }
 
+    canRespawnAtCheckpoint() {
+      if (!this.activeCheckpoint || this.lastFailMode === 'DROWNING') return false;
+      return this.water.surfaceY - this.activeCheckpoint.y >= 90;
+    }
+
+    respawnAtCheckpoint() {
+      if (!this.canRespawnAtCheckpoint() || !this.level) return;
+      const cp = this.activeCheckpoint;
+      this.player.spawn(cp.spawnX, cp.spawnY);
+      this.water.breath = this.water.maxBreath;
+      this.water.wasPlayerInWater = false;
+      this.shakeTimer = 0;
+      this.terminalTimer = 0;
+      this.failReason = '';
+      this.cameraY = clamp(
+        this.player.y - this.viewHeight * 0.56,
+        0,
+        this.level.worldHeight - this.viewHeight
+      );
+      this.bannerToast = { text: 'RESPAWNED AT CHECKPOINT', color: '#38bdf8', life: 1.8 };
+      this.setState('PLAYING');
+      const waterStatus = this.water.evaluatePlayer(this.player, 0);
+      this.lastWaterStatus = waterStatus;
+      this.ui.updateHUD(this.level, this.player, waterStatus, this.objectives, this.score);
+    }
+
     _beginFail(mode, reason) {
+      this.lastFailMode = mode;
       this.failReason = reason;
       this.terminalTimer = mode === 'DROWNING' ? 0.95 : 0.75;
       this.triggerShake(8, 0.35);
@@ -335,7 +371,12 @@ window.FloodEscape = window.FloodEscape || {};
       this.terminalTimer -= dt;
       if (this.terminalTimer <= 0) {
         this.state = 'GAME_OVER';
-        this.ui.showGameOver(this.failReason, this.score.score, this.score.elapsedTime);
+        this.ui.showGameOver(
+          this.failReason,
+          this.score.score,
+          this.score.elapsedTime,
+          this.canRespawnAtCheckpoint()
+        );
       }
     }
 
