@@ -69,32 +69,42 @@ window.FloodEscape = window.FloodEscape || {};
     }
 
     spawnSplash(x, y, count = 14, intensity = 1) {
+      const maxParticles = 140;
       for (let i = 0; i < count; i++) {
+        if (this.splashParticles.length >= maxParticles) {
+          this.splashParticles.shift();
+        }
         const angle = -Math.PI * 0.12 - Math.random() * Math.PI * 0.76;
         const speed = (90 + Math.random() * 190) * intensity;
+        const life = 0.45 + Math.random() * 0.4;
         this.splashParticles.push({
           x: x + (Math.random() - 0.5) * 20,
           y: y + (Math.random() - 0.5) * 6,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
           r: 2 + Math.random() * 3.2,
-          life: 0.45 + Math.random() * 0.4,
-          maxLife: 0.85,
+          life,
+          maxLife: life,
           isBubble: Math.random() < 0.25
         });
       }
     }
 
     spawnDrownBubbles(x, y, count = 4) {
+      const maxParticles = 140;
       for (let i = 0; i < count; i++) {
+        if (this.splashParticles.length >= maxParticles) {
+          this.splashParticles.shift();
+        }
+        const life = 0.7 + Math.random() * 0.5;
         this.splashParticles.push({
           x: x + (Math.random() - 0.5) * 22,
           y: y + (Math.random() - 0.5) * 14,
           vx: (Math.random() - 0.5) * 28,
           vy: -45 - Math.random() * 65,
           r: 2.2 + Math.random() * 3.5,
-          life: 0.7 + Math.random() * 0.5,
-          maxLife: 1.2,
+          life,
+          maxLife: life,
           isBubble: true
         });
       }
@@ -213,6 +223,9 @@ window.FloodEscape = window.FloodEscape || {};
           p.vy += 680 * dt;
           p.x += p.vx * dt;
           p.y += p.vy * dt;
+          if (p.vy > 0 && p.y >= this.surfaceY + 4) {
+            this.splashParticles.splice(i, 1);
+          }
         }
       }
     }
@@ -306,12 +319,14 @@ window.FloodEscape = window.FloodEscape || {};
       ctx.fillStyle = grad;
       ctx.fill();
 
-      // Underwater caustic light shafts
+      // Underwater caustic light shafts (positive modulo wrap for all drift directions)
       ctx.save();
       ctx.clip();
       ctx.globalCompositeOperation = 'lighter';
+      const wrapSpan = this.worldWidth + 240;
       for (let i = 0; i < 6; i++) {
-        const baseX = ((i * 250 + this.waveTime * 22 * (i % 2 === 0 ? 1 : -0.7)) % (this.worldWidth + 240)) - 120;
+        const rawX = i * 250 + this.waveTime * 22 * (i % 2 === 0 ? 1 : -0.7);
+        const baseX = (((rawX % wrapSpan) + wrapSpan) % wrapSpan) - 120;
         const rayGrad = ctx.createLinearGradient(baseX, this.surfaceY, baseX + 90, this.surfaceY + 340);
         rayGrad.addColorStop(0, 'rgba(103, 232, 249, 0.14)');
         rayGrad.addColorStop(1, 'rgba(103, 232, 249, 0)');
