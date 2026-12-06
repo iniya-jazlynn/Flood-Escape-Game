@@ -8,6 +8,9 @@ window.FloodEscape = window.FloodEscape || {};
     constructor(canvas) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
+      if (!this.ctx) {
+        throw new Error('2D Canvas rendering context is unavailable.');
+      }
       this.viewWidth = 1280;
       this.viewHeight = 720;
 
@@ -44,6 +47,14 @@ window.FloodEscape = window.FloodEscape || {};
       this._loop = this._loop.bind(this);
 
       this._bindUI();
+      this._onVisibilityChange = () => {
+        if (typeof document !== 'undefined' && document.hidden && this.state === 'PLAYING') {
+          this.setState('PAUSED');
+        }
+      };
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', this._onVisibilityChange);
+      }
       this.ui.showScreen('MAIN_MENU');
     }
 
@@ -459,7 +470,7 @@ window.FloodEscape = window.FloodEscape || {};
       ctx.translate(shakeX, -this.cameraY + shakeY);
 
       this.level.renderBackground(ctx, this.cameraY, this.viewWidth, this.viewHeight);
-      this.level.renderGeometry(ctx);
+      this.level.renderGeometry(ctx, this.cameraY, this.viewHeight);
       this.objectives.render(ctx);
       this.player.render(ctx);
       this.water.render(ctx, this.cameraY, this.viewWidth, this.viewHeight);
@@ -526,7 +537,11 @@ window.FloodEscape = window.FloodEscape || {};
         ctx.strokeStyle = t.color;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.roundRect(clampedX - 48, clampedY - 12, 96, 24, 6);
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(clampedX - 48, clampedY - 12, 96, 24, 6);
+        } else {
+          ctx.rect(clampedX - 48, clampedY - 12, 96, 24);
+        }
         ctx.fill();
         ctx.stroke();
 
@@ -551,7 +566,11 @@ window.FloodEscape = window.FloodEscape || {};
         ctx.strokeStyle = a.color;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.roundRect(clampedX - 40, 56, 80, 20, 5);
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(clampedX - 40, 56, 80, 20, 5);
+        } else {
+          ctx.rect(clampedX - 40, 56, 80, 20);
+        }
         ctx.fill();
         ctx.stroke();
 

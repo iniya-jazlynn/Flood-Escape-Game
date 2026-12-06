@@ -509,11 +509,14 @@ window.FloodEscape = window.FloodEscape || {};
       ctx.restore();
     }
 
-    renderGeometry(ctx) {
+    renderGeometry(ctx, cameraY = 0, viewHeight = this.worldHeight) {
+      const visTop = cameraY - 80;
+      const visBottom = cameraY + viewHeight + 80;
       ctx.save();
 
       // Ladders
       for (const l of this.ladders) {
+        if (l.y + l.h < visTop || l.y > visBottom) continue;
         ctx.strokeStyle = '#94a3b8';
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -533,13 +536,13 @@ window.FloodEscape = window.FloodEscape || {};
         }
       }
 
-      // One-way steel catwalk platforms
+      // One-way steel catwalk platforms (culled & zero per-platform gradient allocations)
       for (const p of this.platforms) {
-        const grad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + 14);
-        grad.addColorStop(0, '#3b4d63');
-        grad.addColorStop(1, '#1e293b');
-        ctx.fillStyle = grad;
-        ctx.fillRect(p.x, p.y, p.w, 14);
+        if (p.y + 14 < visTop || p.y > visBottom) continue;
+        ctx.fillStyle = '#334459';
+        ctx.fillRect(p.x, p.y, p.w, 8);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(p.x, p.y + 8, p.w, 6);
 
         // Top grip safety rim
         ctx.fillStyle = '#38bdf8';
@@ -553,6 +556,9 @@ window.FloodEscape = window.FloodEscape || {};
 
       // Solid concrete walls & static barriers
       for (const s of this.baseSolids) {
+        if (s.y + s.h < visTop || s.y > visBottom) continue;
+        const drawY = Math.max(s.y, visTop);
+        const drawH = Math.min(s.y + s.h, visBottom) - drawY;
         if (s.style === 'barrier') {
           ctx.fillStyle = '#475569';
           ctx.fillRect(s.x, s.y, s.w, s.h);
@@ -563,16 +569,16 @@ window.FloodEscape = window.FloodEscape || {};
           ctx.strokeRect(s.x, s.y, s.w, s.h);
         } else {
           ctx.fillStyle = '#1e293b';
-          ctx.fillRect(s.x, s.y, s.w, s.h);
+          ctx.fillRect(s.x, drawY, s.w, drawH);
           ctx.strokeStyle = '#334155';
           ctx.lineWidth = 2;
-          ctx.strokeRect(s.x, s.y, s.w, s.h);
+          ctx.strokeRect(s.x, drawY, s.w, drawH);
         }
       }
 
       // Checkpoint beacons
       for (const cp of this.checkpoints) {
-        if (cp.x === undefined) continue;
+        if (cp.x === undefined || cp.y < visTop || cp.y - 44 > visBottom) continue;
         ctx.save();
         ctx.fillStyle = '#475569';
         ctx.fillRect(cp.x - 2, cp.y - 36, 4, 36);
@@ -591,11 +597,27 @@ window.FloodEscape = window.FloodEscape || {};
         ctx.restore();
       }
 
-      // Dynamic objects
-      for (const mp of this.movingPlatforms) mp.render(ctx);
-      for (const tb of this.timedBarriers) tb.render(ctx, this.lightTime);
-      for (const rh of this.rotatingHazards) rh.render(ctx);
-      for (const mb of this.movingHazardBlocks) mb.render(ctx);
+      // Dynamic objects culled to visible viewport
+      for (const mp of this.movingPlatforms) {
+        const minY = Math.min(mp.startY, mp.endY);
+        const maxY = Math.max(mp.startY, mp.endY) + mp.h;
+        if (maxY < visTop || minY > visBottom) continue;
+        mp.render(ctx);
+      }
+      for (const tb of this.timedBarriers) {
+        if (tb.y + tb.h < visTop || tb.y > visBottom) continue;
+        tb.render(ctx, this.lightTime);
+      }
+      for (const rh of this.rotatingHazards) {
+        if (rh.cy + rh.radius < visTop || rh.cy - rh.radius > visBottom) continue;
+        rh.render(ctx);
+      }
+      for (const mb of this.movingHazardBlocks) {
+        const minY = Math.min(mb.startY, mb.endY);
+        const maxY = Math.max(mb.startY, mb.endY) + mb.h;
+        if (maxY < visTop || minY > visBottom) continue;
+        mb.render(ctx);
+      }
 
       ctx.restore();
     }
