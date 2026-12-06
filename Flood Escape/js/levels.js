@@ -105,6 +105,7 @@ window.FloodEscape = window.FloodEscape || {};
       objectives: [
         {
           id: 'l1_override',
+          kind: 'console',
           x: 145,
           y: 1205,
           w: 42,
@@ -254,6 +255,7 @@ window.FloodEscape = window.FloodEscape || {};
       objectives: [
         {
           id: 'l2_west_relay',
+          kind: 'relay',
           x: 90,
           y: 1410,
           w: 42,
@@ -266,6 +268,7 @@ window.FloodEscape = window.FloodEscape || {};
         },
         {
           id: 'l2_east_valve',
+          kind: 'valve',
           x: 1148,
           y: 1410,
           w: 42,

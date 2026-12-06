@@ -143,14 +143,19 @@ window.FloodEscape = window.FloodEscape || {};
     }
 
     getHudList() {
+      const doneCount = this.objectives.filter((o) => o.completed).length;
+      const totalCount = this.objectives.length;
       const list = this.objectives.map((o) => ({
         label: o.hudLabel || o.label,
         done: o.completed
       }));
+      const lockStatus = totalCount > 1
+        ? `${doneCount}/${totalCount} SYSTEMS`
+        : 'LOCKED';
       list.push({
         label: this.isEscapeUnlocked()
           ? `Reach ${this.escapeZone.label}`
-          : `${this.escapeZone.label} (LOCKED)`,
+          : `${this.escapeZone.label} (${lockStatus})`,
         done: false
       });
       return list;
@@ -188,31 +193,104 @@ window.FloodEscape = window.FloodEscape || {};
             ctx.strokeRect(b.x, b.y, halfW, b.h);
             ctx.strokeRect(b.x + b.w - halfW, b.y, halfW, b.h);
           }
+
+          // Dual-lock status indicators for ALL-objective airlocks
+          if (b.unlockBy === 'ALL' && !b.open && this.objectives.length > 1) {
+            const cx = b.x + b.w * 0.5;
+            const cy = b.y + b.h * 0.5;
+            const spacing = 42;
+            this.objectives.forEach((obj, idx) => {
+              const lx = cx + (idx - (this.objectives.length - 1) * 0.5) * spacing;
+              ctx.beginPath();
+              ctx.arc(lx, cy, 5.5, 0, Math.PI * 2);
+              ctx.fillStyle = obj.completed ? '#34d399' : '#ef4444';
+              ctx.fill();
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+            });
+          }
         }
         ctx.restore();
       }
 
-      // Render objectives (terminals / valves)
+      // Render objectives (terminals / relays / valves)
       for (const obj of this.objectives) {
         ctx.save();
         const cx = obj.x + obj.w * 0.5;
         const cy = obj.y + obj.h * 0.5;
+        const accent = obj.completed ? '#10b981' : (obj.color || '#f59e0b');
 
         if (!obj.completed) {
-          ctx.shadowColor = obj.color || '#f59e0b';
+          ctx.shadowColor = accent;
           ctx.shadowBlur = 12 + pulse * 10;
         }
 
-        // Console pedestal
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
-        ctx.strokeStyle = obj.completed ? '#10b981' : (obj.color || '#f59e0b');
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
+        if (obj.kind === 'valve') {
+          // Hydraulic pipe mount + rotating wheel
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(cx - 5, obj.y + 18, 10, obj.h - 18);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(obj.x + 6, obj.y + obj.h - 10, obj.w - 12, 10);
 
-        // Screen / indicator
-        ctx.fillStyle = obj.completed ? '#34d399' : (obj.color || '#fbbf24');
-        ctx.fillRect(obj.x + 6, obj.y + 6, obj.w - 12, obj.h * 0.45);
+          const wheelR = Math.min(obj.w, obj.h) * 0.36;
+          const wheelAngle = obj.completed ? Math.PI * 0.75 : Math.sin(this.pulseTime * 2.5) * 0.25;
+          ctx.save();
+          ctx.translate(cx, obj.y + 18);
+          ctx.rotate(wheelAngle);
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, wheelR, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let s = 0; s < 4; s++) {
+            const a = (s * Math.PI) / 2;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(a) * wheelR, Math.sin(a) * wheelR);
+            ctx.stroke();
+          }
+          ctx.fillStyle = obj.completed ? '#34d399' : '#fef3c7';
+          ctx.beginPath();
+          ctx.arc(0, 0, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (obj.kind === 'relay') {
+          // Power relay tower with capacitor coils & lightning emblem
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(obj.x + 3, obj.y + 4, obj.w - 6, obj.h - 4);
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(obj.x + 3, obj.y + 4, obj.w - 6, obj.h - 4);
+
+          // Top coil insulator caps
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(obj.x + 7, obj.y - 2, 8, 6);
+          ctx.fillRect(obj.x + obj.w - 15, obj.y - 2, 8, 6);
+
+          // Lightning bolt core
+          ctx.fillStyle = obj.completed ? '#34d399' : '#7dd3fc';
+          ctx.beginPath();
+          ctx.moveTo(cx + 2, obj.y + 10);
+          ctx.lineTo(cx - 6, cy + 1);
+          ctx.lineTo(cx, cy + 1);
+          ctx.lineTo(cx - 3, obj.y + obj.h - 10);
+          ctx.lineTo(cx + 7, cy - 2);
+          ctx.lineTo(cx + 1, cy - 2);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          // Console pedestal (Stairwell Override)
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
+
+          // Screen / indicator
+          ctx.fillStyle = obj.completed ? '#34d399' : (obj.color || '#fbbf24');
+          ctx.fillRect(obj.x + 6, obj.y + 6, obj.w - 12, obj.h * 0.45);
+        }
 
         // Floating tag
         ctx.shadowBlur = 0;
