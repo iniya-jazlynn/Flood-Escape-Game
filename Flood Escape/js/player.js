@@ -137,15 +137,22 @@ window.FloodEscape = window.FloodEscape || {};
         this.onLadder = false;
       }
 
-      // Horizontal acceleration & deceleration
+      // Horizontal acceleration, snappy turnaround & deceleration
       const waterDrag = this.inWater ? 0.72 : 1.0;
       const targetMax = this.maxSpeed * waterDrag;
       const accel = this.onGround ? this.groundAccel : this.airAccel;
       const decel = this.onGround ? this.groundDecel : this.airDecel;
+      const reversing = moveDir !== 0 && this.vx !== 0 && Math.sign(this.vx) !== moveDir;
+      const effectiveAccel = reversing ? accel * (this.onGround ? 1.85 : 1.35) : accel;
 
       if (moveDir !== 0) {
-        this.vx += moveDir * accel * dt;
-        this.vx = clamp(this.vx, -targetMax, targetMax);
+        if (Math.abs(this.vx) > targetMax && !reversing) {
+          const bleed = Math.min(Math.abs(this.vx) - targetMax, decel * dt);
+          this.vx -= Math.sign(this.vx) * bleed;
+        } else {
+          this.vx += moveDir * effectiveAccel * dt;
+          this.vx = clamp(this.vx, -targetMax, targetMax);
+        }
       } else {
         if (Math.abs(this.vx) <= decel * dt) {
           this.vx = 0;
