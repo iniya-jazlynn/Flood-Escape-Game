@@ -199,6 +199,18 @@ window.FloodEscape = window.FloodEscape || {};
     _updatePlaying(dt) {
       this.level.update(dt);
 
+      // Spatial audio telegraph when nearby timed barriers ignite
+      const playerCenterY = this.player.y + this.player.h * 0.5;
+      for (const tb of this.level.timedBarriers) {
+        if (tb.justActivated) {
+          const distY = Math.abs(tb.y + tb.h * 0.5 - playerCenterY);
+          if (distY < 560) {
+            this.audio.playBarrierZap(1 - distY / 560);
+            break;
+          }
+        }
+      }
+
       const world = {
         leftWall: this.level.leftWall,
         rightWall: this.level.rightWall,

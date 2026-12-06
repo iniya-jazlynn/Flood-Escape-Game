@@ -115,20 +115,27 @@ window.FloodEscape = window.FloodEscape || {};
       this.warnDuration = cfg.warnDuration || 0.85;
       this.onDuration = cfg.onDuration || 1.4;
       this.cycleLength = this.offDuration + this.warnDuration + this.onDuration;
-      this.timer = cfg.offset || 0;
+      this.timer = (cfg.offset || 0) % this.cycleLength;
       this.state = 'off'; // 'off' | 'warn' | 'on'
+      this.phaseProgress = 0;
+      this.justActivated = false;
       this.orientation = cfg.w >= cfg.h ? 'horizontal' : 'vertical';
     }
 
     update(dt) {
+      const prevState = this.state;
       this.timer = (this.timer + dt) % this.cycleLength;
       if (this.timer < this.offDuration) {
         this.state = 'off';
+        this.phaseProgress = this.timer / this.offDuration;
       } else if (this.timer < this.offDuration + this.warnDuration) {
         this.state = 'warn';
+        this.phaseProgress = (this.timer - this.offDuration) / this.warnDuration;
       } else {
         this.state = 'on';
+        this.phaseProgress = (this.timer - this.offDuration - this.warnDuration) / this.onDuration;
       }
+      this.justActivated = prevState !== 'on' && this.state === 'on';
     }
 
     checkCollision(playerRect) {
@@ -156,17 +163,45 @@ window.FloodEscape = window.FloodEscape || {};
         ctx.fillRect(this.x - 4, this.y + this.h - 4, this.w + 8, 8);
       }
 
+      // Socket charge status indicator bar
+      const statusColor =
+        this.state === 'on' ? '#ef4444' : this.state === 'warn' ? '#fbbf24' : '#38bdf8';
+      const fillRatio = this.state === 'on' ? 1 - this.phaseProgress : this.phaseProgress;
+      ctx.fillStyle = statusColor;
+      if (this.orientation === 'horizontal') {
+        const barH = Math.max(3, (this.h + 4) * fillRatio);
+        ctx.fillRect(this.x - 2, this.y + this.h + 2 - barH, 4, barH);
+        ctx.fillRect(this.x + this.w - 2, this.y + this.h + 2 - barH, 4, barH);
+      } else {
+        const barW = Math.max(4, (this.w + 4) * fillRatio);
+        ctx.fillRect(this.x - 2, this.y - 2, barW, 4);
+        ctx.fillRect(this.x - 2, this.y + this.h - 2, barW, 4);
+      }
+
       if (this.state === 'off') {
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
         ctx.setLineDash([4, 6]);
         ctx.strokeRect(this.x, this.y, this.w, this.h);
       } else if (this.state === 'warn') {
-        const pulse = 0.4 + 0.5 * Math.abs(Math.sin(time * 16));
-        ctx.fillStyle = `rgba(245, 158, 11, ${pulse * 0.45})`;
+        const pulse = 0.4 + 0.5 * Math.abs(Math.sin(time * 18));
+        ctx.fillStyle = `rgba(245, 158, 11, ${pulse * (0.28 + 0.3 * this.phaseProgress)})`;
         ctx.fillRect(this.x, this.y, this.w, this.h);
         ctx.strokeStyle = `rgba(251, 191, 36, ${pulse})`;
         ctx.lineWidth = 2;
         ctx.strokeRect(this.x, this.y, this.w, this.h);
+
+        // Converging telegraph beam along center axis
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.4 + 0.5 * this.phaseProgress})`;
+        ctx.lineWidth = 1.5 + this.phaseProgress * 2;
+        ctx.beginPath();
+        if (this.orientation === 'horizontal') {
+          ctx.moveTo(this.x, this.y + this.h * 0.5);
+          ctx.lineTo(this.x + this.w, this.y + this.h * 0.5);
+        } else {
+          ctx.moveTo(this.x + this.w * 0.5, this.y);
+          ctx.lineTo(this.x + this.w * 0.5, this.y + this.h);
+        }
+        ctx.stroke();
       } else {
         // Active lethal plasma/steam arc
         const flicker = 0.8 + 0.2 * Math.sin(time * 40);
@@ -181,6 +216,26 @@ window.FloodEscape = window.FloodEscape || {};
         } else {
           ctx.fillRect(this.x + this.w * 0.35, this.y, this.w * 0.3, this.h);
         }
+
+        // Crackling plasma arc centerline
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        const segs = 5;
+        for (let i = 0; i <= segs; i++) {
+          const frac = i / segs;
+          const jitter = i === 0 || i === segs ? 0 : Math.sin(time * 48 + i * 2.7) * 3.5;
+          const px = this.orientation === 'horizontal'
+            ? this.x + this.w * frac
+            : this.x + this.w * 0.5 + jitter;
+          const py = this.orientation === 'horizontal'
+            ? this.y + this.h * 0.5 + jitter
+            : this.y + this.h * frac;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
       }
       ctx.restore();
     }

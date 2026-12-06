@@ -15,6 +15,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.musicTimer = null;
       this.musicStep = 0;
       this.warningCooldown = 0;
+      this.zapCooldown = 0;
     }
 
     init() {
@@ -168,9 +169,20 @@ window.FloodEscape = window.FloodEscape || {};
       });
     }
 
+    playBarrierZap(proximity = 1) {
+      if (!this.ctx || this.zapCooldown > 0) return;
+      const gain = Math.max(0.15, Math.min(1, proximity));
+      this.zapCooldown = 0.25;
+      this._noise(0.11, 2100, 0.12 * gain, 2.0);
+      this._tone(310, 0.09, 'sawtooth', 0.08 * gain, 'sfx', 140);
+    }
+
     update(dt) {
       if (this.warningCooldown > 0) {
         this.warningCooldown = Math.max(0, this.warningCooldown - dt);
+      }
+      if (this.zapCooldown > 0) {
+        this.zapCooldown = Math.max(0, this.zapCooldown - dt);
       }
     }
 
