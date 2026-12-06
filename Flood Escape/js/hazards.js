@@ -16,9 +16,11 @@ window.FloodEscape = window.FloodEscape || {};
       this.h = cfg.h || 18;
       this.speed = cfg.speed || 1.2; // cycles/radian speed
       this.phase = cfg.phase || 0;
+      this.dwellStretch = cfg.dwellStretch !== undefined ? cfg.dwellStretch : 1.18;
       this.time = 0;
       this.dx = 0;
       this.dy = 0;
+      this.isDwelling = false;
       this.oneWay = cfg.oneWay !== false;
     }
 
@@ -26,25 +28,39 @@ window.FloodEscape = window.FloodEscape || {};
       const prevX = this.x;
       const prevY = this.y;
       this.time += dt * this.speed;
-      // Smooth sine easing between start and end
-      const t = 0.5 - 0.5 * Math.cos(this.time + this.phase);
+      // Smooth oscillation with gentle endpoint dwell
+      const stretched = Math.max(-1, Math.min(1, -Math.cos(this.time + this.phase) * this.dwellStretch));
+      const s = (stretched + 1) * 0.5;
+      const t = s * s * (3 - 2 * s);
       this.x = this.startX + (this.endX - this.startX) * t;
       this.y = this.startY + (this.endY - this.startY) * t;
       this.dx = this.x - prevX;
       this.dy = this.y - prevY;
+      this.isDwelling = Math.abs(this.dx) + Math.abs(this.dy) < 0.02;
     }
 
     render(ctx) {
-      // Guide rail
+      // Guide rail & endpoint stops
       ctx.save();
+      const sx = this.startX + this.w * 0.5;
+      const sy = this.startY + this.h * 0.5;
+      const ex = this.endX + this.w * 0.5;
+      const ey = this.endY + this.h * 0.5;
+
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
       ctx.lineWidth = 4;
       ctx.setLineDash([8, 6]);
       ctx.beginPath();
-      ctx.moveTo(this.startX + this.w * 0.5, this.startY + this.h * 0.5);
-      ctx.lineTo(this.endX + this.w * 0.5, this.endY + this.h * 0.5);
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+      ctx.arc(ex, ey, 4, 0, Math.PI * 2);
+      ctx.fill();
 
       // Platform chassis
       const grad = ctx.createLinearGradient(this.x, this.y, this.x, this.y + this.h);
@@ -53,8 +69,8 @@ window.FloodEscape = window.FloodEscape || {};
       ctx.fillStyle = grad;
       ctx.fillRect(this.x, this.y, this.w, this.h);
 
-      // Top trim & safety chevrons
-      ctx.fillStyle = '#38bdf8';
+      // Top trim & safety rim
+      ctx.fillStyle = this.isDwelling ? '#fbbf24' : '#38bdf8';
       ctx.fillRect(this.x, this.y, this.w, 3);
 
       ctx.strokeStyle = '#0f172a';
@@ -62,11 +78,29 @@ window.FloodEscape = window.FloodEscape || {};
       ctx.strokeRect(this.x, this.y, this.w, this.h);
 
       // Indicator LEDs
-      ctx.fillStyle = '#22d3ee';
+      ctx.fillStyle = this.isDwelling ? '#fbbf24' : '#22d3ee';
       ctx.beginPath();
       ctx.arc(this.x + 10, this.y + this.h * 0.55, 3, 0, Math.PI * 2);
       ctx.arc(this.x + this.w - 10, this.y + this.h * 0.55, 3, 0, Math.PI * 2);
       ctx.fill();
+
+      // Directional motion chevron in center
+      const cx = this.x + this.w * 0.5;
+      const cy = this.y + this.h * 0.58;
+      if (!this.isDwelling && (Math.abs(this.dx) > 0.02 || Math.abs(this.dy) > 0.02)) {
+        const angle = Math.atan2(this.dy, this.dx);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-4, -3.5);
+        ctx.lineTo(3, 0);
+        ctx.lineTo(-4, 3.5);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.restore();
     }
   }

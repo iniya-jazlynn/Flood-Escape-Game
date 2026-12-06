@@ -258,6 +258,10 @@ window.FloodEscape = window.FloodEscape || {};
 
         // Jump execution (coyote + buffer)
         if (this.jumpBufferTimer > 0 && (this.coyoteTimer > 0 || this.onGround)) {
+          if (this.ridingPlatform && dt > 0) {
+            const platVx = clamp(this.ridingPlatform.dx / dt, -180, 180);
+            this.vx = clamp(this.vx + platVx * 0.45, -targetMax * 1.2, targetMax * 1.2);
+          }
           this.vy = this.jumpVelocity * (this.inWater ? 0.86 : 1.0);
           this.onGround = false;
           this.ridingPlatform = null;
