@@ -364,6 +364,50 @@ window.FloodEscape = window.FloodEscape || {};
       return null;
     }
 
+    getUpcomingHazardAlerts(cameraY) {
+      const alerts = [];
+      const minY = cameraY - 240;
+      const maxY = cameraY + 18;
+
+      for (const tb of this.timedBarriers) {
+        if (tb.state === 'off') continue;
+        const cy = tb.y + tb.h * 0.5;
+        if (cy >= minY && cy <= maxY) {
+          alerts.push({
+            x: tb.x + tb.w * 0.5,
+            label: tb.state === 'on' ? 'ARC ON' : 'ARC WARN',
+            color: tb.state === 'on' ? '#ef4444' : '#f59e0b',
+            urgent: tb.state === 'on'
+          });
+        }
+      }
+
+      for (const rh of this.rotatingHazards) {
+        if (rh.cy >= minY && rh.cy <= maxY) {
+          alerts.push({
+            x: rh.cx,
+            label: 'TURBINE',
+            color: '#ef4444',
+            urgent: true
+          });
+        }
+      }
+
+      for (const mb of this.movingHazardBlocks) {
+        const cy = mb.y + mb.h * 0.5;
+        if (cy >= minY && cy <= maxY) {
+          alerts.push({
+            x: mb.x + mb.w * 0.5,
+            label: 'BLOCK',
+            color: '#f87171',
+            urgent: false
+          });
+        }
+      }
+
+      return alerts;
+    }
+
     renderBackground(ctx, cameraY, viewWidth, viewHeight) {
       // Deep interior shaft gradient
       const bg = ctx.createLinearGradient(0, cameraY, 0, cameraY + viewHeight);

@@ -378,9 +378,10 @@ window.FloodEscape = window.FloodEscape || {};
 
       ctx.restore();
 
-      // Render off-screen objective directional markers (especially helpful in Level 2)
+      // Render off-screen objective & upcoming hazard directional markers
       if (this.state === 'PLAYING') {
         this._renderObjectiveIndicators(ctx);
+        this._renderHazardAlerts(ctx);
       }
 
       // Render checkpoint/objective toast banner
@@ -445,6 +446,31 @@ window.FloodEscape = window.FloodEscape || {};
         ctx.font = 'bold 11px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(`${arrow} ${t.label}`, clampedX, clampedY + 4);
+        ctx.restore();
+      }
+    }
+
+    _renderHazardAlerts(ctx) {
+      const alerts = this.level.getUpcomingHazardAlerts(this.cameraY);
+      if (alerts.length === 0) return;
+
+      const pulse = 0.65 + 0.35 * Math.sin(this.level.lightTime * 10);
+      for (const a of alerts) {
+        const clampedX = clamp(a.x, 120, this.viewWidth - 130);
+        ctx.save();
+        ctx.globalAlpha = a.urgent ? pulse : 0.82;
+        ctx.fillStyle = 'rgba(24, 10, 14, 0.88)';
+        ctx.strokeStyle = a.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(clampedX - 40, 56, 80, 20, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = a.color;
+        ctx.font = 'bold 10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`! ${a.label}`, clampedX, 69);
         ctx.restore();
       }
     }
