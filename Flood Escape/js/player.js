@@ -31,6 +31,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
       this.dropThroughTimer = 0;
+      this.ladderRegrabCooldown = 0;
       this.ridingPlatform = null;
       this.inWater = false;
       this.jumpCutApplied = false;
@@ -55,6 +56,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
       this.dropThroughTimer = 0;
+      this.ladderRegrabCooldown = 0;
       this.ridingPlatform = null;
       this.inWater = false;
       this.jumpCutApplied = false;
@@ -98,6 +100,9 @@ window.FloodEscape = window.FloodEscape || {};
       if (this.dropThroughTimer > 0) {
         this.dropThroughTimer = Math.max(0, this.dropThroughTimer - dt);
       }
+      if (this.ladderRegrabCooldown > 0) {
+        this.ladderRegrabCooldown = Math.max(0, this.ladderRegrabCooldown - dt);
+      }
 
       // Carry player with moving platform if standing on one
       if (this.onGround && this.ridingPlatform) {
@@ -123,17 +128,39 @@ window.FloodEscape = window.FloodEscape || {};
         this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
       }
 
-      // Ladder detection
+      // Ladder detection (body overlap + top-ledge downward entry)
       const centerX = this.x + this.w * 0.5;
       const bodyRect = this.getRect();
       const ladder = world.ladders.find(
         (l) => aabbOverlap(bodyRect, l) && Math.abs(centerX - (l.x + l.w * 0.5)) < l.w * 0.85
       );
+      const topEntryLadder = !ladder && this.onGround && input.isDownDir()
+        ? world.ladders.find(
+            (l) =>
+              Math.abs(centerX - (l.x + l.w * 0.5)) < l.w * 0.85 &&
+              this.y + this.h >= l.y - 4 &&
+              this.y + this.h <= l.y + 8
+          )
+        : null;
 
-      if (ladder && (input.isUp() || (this.onLadder && input.isDownDir()))) {
-        if (!this.onLadder) {
+      let activeLadder = ladder || null;
+      if (this.ladderRegrabCooldown <= 0) {
+        if (topEntryLadder) {
+          activeLadder = topEntryLadder;
           this.onLadder = true;
+          this.onGround = false;
+          this.ridingPlatform = null;
           this.vy = 0;
+          this.dropThroughTimer = 0.22;
+          this.y = Math.max(this.y, topEntryLadder.y - this.h + 6);
+        } else if (ladder && (input.isUp() || (this.onLadder && input.isDownDir()))) {
+          if (!this.onLadder) {
+            this.onLadder = true;
+            this.vy = 0;
+            this.vx = 0;
+          }
+        } else if (!ladder) {
+          this.onLadder = false;
         }
       } else if (!ladder) {
         this.onLadder = false;
@@ -147,36 +174,65 @@ window.FloodEscape = window.FloodEscape || {};
       const reversing = moveDir !== 0 && this.vx !== 0 && Math.sign(this.vx) !== moveDir;
       const effectiveAccel = reversing ? accel * (this.onGround ? 1.85 : 1.35) : accel;
 
-      if (moveDir !== 0) {
-        if (Math.abs(this.vx) > targetMax && !reversing) {
-          const bleed = Math.min(Math.abs(this.vx) - targetMax, decel * dt);
-          this.vx -= Math.sign(this.vx) * bleed;
+      if (!this.onLadder) {
+        if (moveDir !== 0) {
+          if (Math.abs(this.vx) > targetMax && !reversing) {
+            const bleed = Math.min(Math.abs(this.vx) - targetMax, decel * dt);
+            this.vx -= Math.sign(this.vx) * bleed;
+          } else {
+            this.vx += moveDir * effectiveAccel * dt;
+            this.vx = clamp(this.vx, -targetMax, targetMax);
+          }
         } else {
-          this.vx += moveDir * effectiveAccel * dt;
-          this.vx = clamp(this.vx, -targetMax, targetMax);
-        }
-      } else {
-        if (Math.abs(this.vx) <= decel * dt) {
-          this.vx = 0;
-        } else {
-          this.vx -= Math.sign(this.vx) * decel * dt;
+          if (Math.abs(this.vx) <= decel * dt) {
+            this.vx = 0;
+          } else {
+            this.vx -= Math.sign(this.vx) * decel * dt;
+          }
         }
       }
 
       // Vertical movement: Ladder vs Normal Gravity
-      if (this.onLadder) {
+      if (this.onLadder && activeLadder) {
         const climbDir = (input.isDownDir() ? 1 : 0) - (input.isUp() ? 1 : 0);
-        this.vy = climbDir * this.climbSpeed;
-        this.x += (ladder.x + ladder.w * 0.5 - (this.x + this.w * 0.5)) * Math.min(1, dt * 10);
 
         if (this.jumpBufferTimer > 0) {
           this.onLadder = false;
+          this.ladderRegrabCooldown = 0.16;
           this.vy = this.jumpVelocity * 0.92;
+          if (moveDir !== 0) {
+            this.vx = moveDir * targetMax * 0.75;
+          }
           this.jumpBufferTimer = 0;
           this.coyoteTimer = 0;
+          this.jumpCutApplied = false;
           this.squashX = 0.82;
           this.squashY = 1.22;
           if (audio) audio.playJump();
+        } else if (moveDir !== 0 && climbDir === 0) {
+          // Clean horizontal step-off when pressing left/right without climbing
+          this.onLadder = false;
+          this.ladderRegrabCooldown = 0.14;
+          this.vx = moveDir * targetMax * 0.55;
+          this.vy = 0;
+        } else {
+          this.vx = 0;
+          this.vy = climbDir * this.climbSpeed;
+          const ladderCenter = activeLadder.x + activeLadder.w * 0.5;
+          this.x += (ladderCenter - (this.x + this.w * 0.5)) * Math.min(1, dt * 14);
+
+          // Smooth dismount onto top ledge when climbing up past ladder top
+          if (climbDir < 0 && this.y + this.h + this.vy * dt <= activeLadder.y + 2) {
+            this.y = activeLadder.y - this.h;
+            this.vy = 0;
+            this.onLadder = false;
+            this.onGround = true;
+            this.ladderRegrabCooldown = 0.14;
+          } else if (climbDir > 0 && this.y + this.h >= activeLadder.y + activeLadder.h) {
+            // Reached bottom of ladder
+            this.onLadder = false;
+            this.vy = 0;
+          }
         }
       } else {
         // Drop through one-way platform
