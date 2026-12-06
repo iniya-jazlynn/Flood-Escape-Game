@@ -467,12 +467,12 @@ window.FloodEscape = window.FloodEscape || {};
         const text = this.bannerToast.text;
         const w = ctx.measureText(text).width + 34;
         ctx.fillStyle = 'rgba(8, 15, 26, 0.88)';
-        ctx.fillRect(this.viewWidth * 0.5 - w * 0.5, 86, w, 34);
+        ctx.fillRect(this.viewWidth * 0.5 - w * 0.5, 124, w, 34);
         ctx.strokeStyle = this.bannerToast.color;
         ctx.lineWidth = 2;
-        ctx.strokeRect(this.viewWidth * 0.5 - w * 0.5, 86, w, 34);
+        ctx.strokeRect(this.viewWidth * 0.5 - w * 0.5, 124, w, 34);
         ctx.fillStyle = this.bannerToast.color;
-        ctx.fillText(text, this.viewWidth * 0.5, 108);
+        ctx.fillText(text, this.viewWidth * 0.5, 146);
         ctx.restore();
       }
     }

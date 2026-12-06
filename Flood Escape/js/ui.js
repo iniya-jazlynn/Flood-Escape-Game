@@ -26,15 +26,20 @@ window.FloodEscape = window.FloodEscape || {};
 
       // HUD fields
       this.hudLevelName = document.getElementById('hud-level-name');
+      this.hudFloorLabel = document.getElementById('hud-floor-label');
       this.hudObjectiveText = document.getElementById('hud-objective-text');
       this.hudWarningBanner = document.getElementById('hud-warning-banner');
       this.hudWarningText = document.getElementById('hud-warning-text');
+      this.hudBreathBar = document.getElementById('hud-breath-bar');
+      this.hudBreathFill = document.getElementById('hud-breath-fill');
       this.hudTimer = document.getElementById('hud-timer');
       this.hudScore = document.getElementById('hud-score');
       this.hudWaterHeight = document.getElementById('hud-water-height');
       this.hudWaterGap = document.getElementById('hud-water-gap');
+      this.hudWaterSpeed = document.getElementById('hud-water-speed');
       this.hudWaterStatus = document.getElementById('hud-water-status');
       this.gaugeWaterFill = document.getElementById('gauge-water-fill');
+      this.gaugeCheckpoints = document.getElementById('gauge-checkpoints');
       this.gaugePlayerMarker = document.getElementById('gauge-player-marker');
       this.gaugeExitMarker = document.getElementById('gauge-exit-marker');
 
@@ -47,6 +52,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.btnFullscreen = document.getElementById('btn-toggle-fullscreen');
 
       this._lastObjMarkup = '';
+      this._lastCpMarkup = '';
       this._initSettingsUI();
     }
 
@@ -211,6 +217,18 @@ window.FloodEscape = window.FloodEscape || {};
       this.hudTimer.textContent = ScoreSystem.formatTime(scoreSystem.elapsedTime);
       this.hudScore.textContent = String(scoreSystem.score).padStart(4, '0');
 
+      // Current floor sector readout
+      if (this.hudFloorLabel && level.def.floors && level.def.floors.length > 0) {
+        const feetY = player.y + player.h;
+        let currentFloor = level.def.floors[0].label;
+        for (const fl of level.def.floors) {
+          if (feetY <= fl.y + 12) {
+            currentFloor = fl.label;
+          }
+        }
+        this.hudFloorLabel.textContent = currentFloor;
+      }
+
       // Objective checklist
       const items = objectiveSystem.getHudList();
       const markup = items
@@ -237,9 +255,33 @@ window.FloodEscape = window.FloodEscape || {};
       this.gaugePlayerMarker.style.bottom = `${playerPct.toFixed(1)}%`;
       this.gaugeExitMarker.style.bottom = `${exitPct.toFixed(1)}%`;
 
+      if (this.gaugeCheckpoints) {
+        const cpMarkup = level.checkpoints
+          .map((cp) => {
+            const cpPct = Math.max(4, Math.min(95, ((maxSurface - cp.y) / span) * 100));
+            return `<div class="gauge-cp-tick ${cp.reached ? 'reached' : ''}" style="bottom:${cpPct.toFixed(1)}%"></div>`;
+          })
+          .join('');
+        if (cpMarkup !== this._lastCpMarkup) {
+          this.gaugeCheckpoints.innerHTML = cpMarkup;
+          this._lastCpMarkup = cpMarkup;
+        }
+      }
+
       this.hudWaterHeight.textContent = `${waterStatus.waterHeightMeters.toFixed(1)}m`;
       const sign = waterStatus.gapMeters >= 0 ? '+' : '';
       this.hudWaterGap.textContent = `${sign}${waterStatus.gapMeters.toFixed(1)}m`;
+      if (this.hudWaterSpeed) {
+        this.hudWaterSpeed.textContent = `${(waterStatus.riseSpeedMetersPerSec || 0).toFixed(2)}m/s`;
+      }
+
+      if (this.hudBreathBar && this.hudBreathFill) {
+        const showBreath = waterStatus.breathRatio !== undefined && waterStatus.breathRatio < 0.99;
+        this.hudBreathBar.classList.toggle('hidden', !showBreath);
+        if (showBreath) {
+          this.hudBreathFill.style.width = `${Math.max(0, Math.min(100, waterStatus.breathRatio * 100)).toFixed(1)}%`;
+        }
+      }
 
       this.hudWaterGap.className = `metric-val mono ${
         waterStatus.dangerLevel === 'critical'

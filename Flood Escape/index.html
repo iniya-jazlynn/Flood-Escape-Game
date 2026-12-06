@@ -21,6 +21,7 @@
             <div class="hud-card level-badge">
               <span class="hud-label">SECTOR</span>
               <span id="hud-level-name" class="hud-value">L1: FLOOD WARNING</span>
+              <span id="hud-floor-label" class="hud-subvalue">B1 — PUMP ROOM</span>
             </div>
             <div class="hud-card objective-card">
               <span class="hud-label">OBJECTIVE</span>
@@ -32,6 +33,12 @@
             <div id="hud-warning-banner" class="warning-banner hidden">
               <span class="warning-dot"></span>
               <span id="hud-warning-text">WATER RISING NEARBY</span>
+            </div>
+            <div id="hud-breath-bar" class="breath-bar-wrap hidden" aria-label="Oxygen Remaining">
+              <span class="breath-label">O2</span>
+              <div class="breath-bar-track">
+                <div id="hud-breath-fill" class="breath-bar-fill"></div>
+              </div>
             </div>
           </div>
 
@@ -55,6 +62,7 @@
           <div class="gauge-header">FLOOD</div>
           <div class="gauge-track">
             <div id="gauge-water-fill" class="gauge-water-fill"></div>
+            <div id="gauge-checkpoints" class="gauge-checkpoints"></div>
             <div id="gauge-exit-marker" class="gauge-marker exit-marker" title="Escape Point">E</div>
             <div id="gauge-player-marker" class="gauge-marker player-marker" title="You">P</div>
           </div>
@@ -66,6 +74,10 @@
             <div class="gauge-metric">
               <span class="metric-label">GAP</span>
               <span id="hud-water-gap" class="metric-val mono safe">+0.0m</span>
+            </div>
+            <div class="gauge-metric">
+              <span class="metric-label">RISE</span>
+              <span id="hud-water-speed" class="metric-val mono">0.5m/s</span>
             </div>
             <div id="hud-water-status" class="water-status-pill safe">SAFE</div>
           </div>
