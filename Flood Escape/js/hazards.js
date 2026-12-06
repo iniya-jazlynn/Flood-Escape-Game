@@ -2,7 +2,7 @@
 window.FloodEscape = window.FloodEscape || {};
 
 (function (FE) {
-  const { circleRectOverlap, aabbOverlap } = FE.Physics;
+  const { circleRectOverlap, capsuleRectOverlap, aabbOverlap } = FE.Physics;
 
   class MovingPlatform {
     constructor(cfg) {
@@ -260,26 +260,22 @@ window.FloodEscape = window.FloodEscape || {};
       if (this.type === 'saw') {
         return circleRectOverlap(this.cx, this.cy, this.radius * 0.82, playerRect);
       }
-      // Sweep hazard: check hub + blade points along both arms
-      if (circleRectOverlap(this.cx, this.cy, 12, playerRect)) return true;
-      const samples = 5;
-      for (let b = 0; b < 2; b++) {
-        const theta = this.angle + b * Math.PI;
-        for (let i = 1; i <= samples; i++) {
-          const dist = (this.radius * i) / samples;
-          const px = this.cx + Math.cos(theta) * dist;
-          const py = this.cy + Math.sin(theta) * dist;
-          if (circleRectOverlap(px, py, 7, playerRect)) return true;
-        }
-      }
-      return false;
+      // Exact continuous capsule-to-AABB collision across full double-arm sweep
+      if (circleRectOverlap(this.cx, this.cy, 11, playerRect)) return true;
+      const cos = Math.cos(this.angle);
+      const sin = Math.sin(this.angle);
+      const x1 = this.cx - cos * this.radius;
+      const y1 = this.cy - sin * this.radius;
+      const x2 = this.cx + cos * this.radius;
+      const y2 = this.cy + sin * this.radius;
+      return capsuleRectOverlap(x1, y1, x2, y2, 6, playerRect);
     }
 
     render(ctx) {
       ctx.save();
       ctx.translate(this.cx, this.cy);
 
-      // Subtle danger radius ring
+      // Subtle danger radius ring + rotational direction arcs
       ctx.beginPath();
       ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
       ctx.strokeStyle = 'rgba(239, 68, 68, 0.22)';
@@ -289,6 +285,18 @@ window.FloodEscape = window.FloodEscape || {};
       ctx.setLineDash([]);
 
       ctx.rotate(this.angle);
+
+      // Motion blur trail arcs
+      const dir = this.speed >= 0 ? 1 : -1;
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.28)';
+      ctx.lineWidth = 2;
+      for (let b = 0; b < 2; b++) {
+        const startA = b * Math.PI - dir * 0.55;
+        const endA = b * Math.PI;
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius * 0.94, Math.min(startA, endA), Math.max(startA, endA));
+        ctx.stroke();
+      }
 
       if (this.type === 'saw') {
         // Serrated hazard rotor
@@ -308,6 +316,13 @@ window.FloodEscape = window.FloodEscape || {};
         ctx.strokeStyle = '#f87171';
         ctx.lineWidth = 2;
         ctx.stroke();
+
+        // Inner rotor ring
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius * 0.48, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(252, 165, 165, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
       } else {
         // Sweeping double-arm hazard bar
         ctx.shadowColor = '#ef4444';
@@ -319,7 +334,7 @@ window.FloodEscape = window.FloodEscape || {};
         ctx.shadowBlur = 0;
       }
 
-      // Central hub
+      // Central hub & bolt
       ctx.beginPath();
       ctx.arc(0, 0, 11, 0, Math.PI * 2);
       ctx.fillStyle = '#1e293b';
@@ -327,6 +342,11 @@ window.FloodEscape = window.FloodEscape || {};
       ctx.strokeStyle = '#f59e0b';
       ctx.lineWidth = 2.5;
       ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fill();
 
       ctx.restore();
     }
