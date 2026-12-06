@@ -26,6 +26,8 @@ window.FloodEscape = window.FloodEscape || {};
       this.ripples = [];
       this.playerSplashCooldown = 0;
       this.wasPlayerInWater = false;
+      this.maxBreath = 1.15;
+      this.breath = this.maxBreath;
     }
 
     configure(config, worldWidth, worldHeight) {
@@ -48,6 +50,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.ripples = [];
       this.playerSplashCooldown = 0;
       this.wasPlayerInWater = false;
+      this.breath = this.maxBreath;
 
       for (let i = 0; i < 42; i++) {
         this.ambientBubbles.push(this._createAmbientBubble(true));
@@ -255,14 +258,23 @@ window.FloodEscape = window.FloodEscape || {};
       this.wasPlayerInWater = inWater;
 
       let dangerLevel = 'safe';
-      if (gapPx <= 90) {
+      if (gapPx <= 90 || submergedRatio >= 0.55) {
         dangerLevel = 'critical';
       } else if (gapPx <= 200) {
         dangerLevel = 'caution';
       }
 
-      // Lethal threshold: water reaches upper chest/head (> 55% submerged)
-      const isDrowning = submergedRatio >= 0.55;
+      // Breath grace before drowning when chest/head is submerged (>= 55%)
+      const isSubmergedCritical = submergedRatio >= 0.55;
+      if (isSubmergedCritical) {
+        const drainRate = submergedRatio >= 0.85 ? 1.45 : 0.9;
+        this.breath = Math.max(0, this.breath - drainRate * dt);
+      } else {
+        const recoverRate = inWater ? 0.65 : 1.5;
+        this.breath = Math.min(this.maxBreath, this.breath + recoverRate * dt);
+      }
+
+      const isDrowning = isSubmergedCritical && this.breath <= 0;
 
       return {
         localSurface,
@@ -271,6 +283,8 @@ window.FloodEscape = window.FloodEscape || {};
         waterHeightMeters: Math.max(0, (this.startY - this.surfaceY) / 40),
         riseSpeedMetersPerSec: this.currentSpeed / 40,
         submergedRatio,
+        breathRatio: this.breath / this.maxBreath,
+        isSubmergedCritical,
         inWater,
         isDrowning,
         dangerLevel

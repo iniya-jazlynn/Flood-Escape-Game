@@ -36,6 +36,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.ridingPlatform = null;
       this._standingPlatformRef = null;
       this.inWater = false;
+      this.submergedRatio = 0;
       this.jumpCutApplied = false;
 
       // Animation state
@@ -63,6 +64,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.ridingPlatform = null;
       this._standingPlatformRef = null;
       this.inWater = false;
+      this.submergedRatio = 0;
       this.jumpCutApplied = false;
       this.animState = 'idle';
       this.animTime = 0;
@@ -284,8 +286,16 @@ window.FloodEscape = window.FloodEscape || {};
           gravityScale = 0.72;
         }
 
+        // Buoyancy & vertical water drag when wading
+        if (this.inWater) {
+          const dragFactor = 1 - Math.min(0.45, this.submergedRatio * 0.55);
+          gravityScale *= this.vy > 0 ? 0.55 * dragFactor : 0.88;
+        }
+
+        const maxFall = this.inWater ? 340 : this.maxFallSpeed;
+
         // Gravity
-        this.vy = Math.min(this.maxFallSpeed, this.vy + this.gravity * gravityScale * dt);
+        this.vy = Math.min(maxFall, this.vy + this.gravity * gravityScale * dt);
       }
 
       // Move X & resolve solid walls

@@ -215,6 +215,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.water.update(dt, true);
       const waterStatus = this.water.evaluatePlayer(this.player, dt);
       this.player.inWater = waterStatus.inWater;
+      this.player.submergedRatio = waterStatus.submergedRatio;
       this.lastWaterStatus = waterStatus;
 
       if (waterStatus.inWater && !prevInWater) {
