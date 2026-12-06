@@ -31,8 +31,10 @@ window.FloodEscape = window.FloodEscape || {};
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
       this.dropThroughTimer = 0;
+      this.dropThroughPlatform = null;
       this.ladderRegrabCooldown = 0;
       this.ridingPlatform = null;
+      this._standingPlatformRef = null;
       this.inWater = false;
       this.jumpCutApplied = false;
 
@@ -56,8 +58,10 @@ window.FloodEscape = window.FloodEscape || {};
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
       this.dropThroughTimer = 0;
+      this.dropThroughPlatform = null;
       this.ladderRegrabCooldown = 0;
       this.ridingPlatform = null;
+      this._standingPlatformRef = null;
       this.inWater = false;
       this.jumpCutApplied = false;
       this.animState = 'idle';
@@ -99,6 +103,9 @@ window.FloodEscape = window.FloodEscape || {};
       }
       if (this.dropThroughTimer > 0) {
         this.dropThroughTimer = Math.max(0, this.dropThroughTimer - dt);
+        if (this.dropThroughTimer === 0) {
+          this.dropThroughPlatform = null;
+        }
       }
       if (this.ladderRegrabCooldown > 0) {
         this.ladderRegrabCooldown = Math.max(0, this.ladderRegrabCooldown - dt);
@@ -237,11 +244,14 @@ window.FloodEscape = window.FloodEscape || {};
           }
         }
       } else {
-        // Drop through one-way platform
-        if (this.onGround && input.isDownDir() && this.ridingPlatform === null && this._standingOnOneWay) {
-          this.dropThroughTimer = 0.18;
+        // Drop through one-way static or moving platform
+        if (this.onGround && input.isDownDir() && this._standingOnOneWay && this._standingPlatformRef) {
+          this.dropThroughPlatform = this._standingPlatformRef;
+          this.dropThroughTimer = 0.22;
           this.onGround = false;
+          this.ridingPlatform = null;
           this.y += 2;
+          this.vy = Math.max(this.vy, 65);
         }
 
         // Jump execution (coyote + buffer)
@@ -312,6 +322,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.onGround = false;
       this.ridingPlatform = null;
       this._standingOnOneWay = false;
+      this._standingPlatformRef = null;
 
       if (this.y < 0) {
         this.y = 0;
@@ -370,8 +381,11 @@ window.FloodEscape = window.FloodEscape || {};
       }
 
       // One-way static platforms
-      if (!this.onLadder && this.vy >= 0 && this.dropThroughTimer <= 0) {
+      if (!this.onLadder && this.vy >= 0) {
         for (const p of world.platforms) {
+          if (this.dropThroughTimer > 0 && (!this.dropThroughPlatform || this.dropThroughPlatform === p)) {
+            continue;
+          }
           if (
             this.x + this.w > p.x + 2 &&
             this.x < p.x + p.w - 2 &&
@@ -385,6 +399,7 @@ window.FloodEscape = window.FloodEscape || {};
             this.vy = 0;
             this.onGround = true;
             this._standingOnOneWay = true;
+            this._standingPlatformRef = p;
             break;
           }
         }
@@ -393,6 +408,10 @@ window.FloodEscape = window.FloodEscape || {};
       // Moving platforms
       if (!this.onLadder && this.vy >= 0) {
         for (const mp of world.movingPlatforms) {
+          const isOneWay = mp.oneWay !== false;
+          if (isOneWay && this.dropThroughTimer > 0 && (!this.dropThroughPlatform || this.dropThroughPlatform === mp)) {
+            continue;
+          }
           if (
             this.x + this.w > mp.x + 2 &&
             this.x < mp.x + mp.w - 2 &&
@@ -406,6 +425,8 @@ window.FloodEscape = window.FloodEscape || {};
             this.vy = 0;
             this.onGround = true;
             this.ridingPlatform = mp;
+            this._standingOnOneWay = isOneWay;
+            this._standingPlatformRef = mp;
             break;
           }
         }
