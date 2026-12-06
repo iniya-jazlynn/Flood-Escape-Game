@@ -20,9 +20,10 @@ window.FloodEscape = window.FloodEscape || {};
       this.waveTime = 0;
       this.active = false;
 
-      // Particle pools
+      // Particle & ripple pools
       this.ambientBubbles = [];
       this.splashParticles = [];
+      this.ripples = [];
       this.playerSplashCooldown = 0;
       this.wasPlayerInWater = false;
     }
@@ -44,6 +45,7 @@ window.FloodEscape = window.FloodEscape || {};
 
       this.ambientBubbles = [];
       this.splashParticles = [];
+      this.ripples = [];
       this.playerSplashCooldown = 0;
       this.wasPlayerInWater = false;
 
@@ -98,12 +100,56 @@ window.FloodEscape = window.FloodEscape || {};
       }
     }
 
+    addRipple(x, strength = 10) {
+      if (this.ripples.length >= 10) {
+        this.ripples.shift();
+      }
+      this.ripples.push({
+        x,
+        age: 0,
+        maxAge: 1.15,
+        amplitude: clamp(strength, 3, 18),
+        speed: 135
+      });
+    }
+
     getWaveOffsetAt(x) {
       const t = this.waveTime;
-      return (
+      let offset =
         Math.sin(x * 0.022 + t * 3.4) * 4.5 +
-        Math.cos(x * 0.045 - t * 2.3) * 2.4
-      );
+        Math.cos(x * 0.045 - t * 2.3) * 2.4;
+
+      for (let i = 0; i < this.ripples.length; i++) {
+        const r = this.ripples[i];
+        const dist = Math.abs(x - r.x);
+        const front = r.age * r.speed;
+        if (dist <= front + 65) {
+          const decay = 1 - r.age / r.maxAge;
+          const env = Math.exp(-((dist - front * 0.45) * (dist - front * 0.45)) / 2400) * decay;
+          offset += Math.sin((dist - front) * 0.16) * r.amplitude * env;
+        }
+      }
+      return offset;
+    }
+
+    _traceSmoothWave(ctx, step, getYAtX, moveToStart = true) {
+      let prevX = 0;
+      let prevY = getYAtX(0);
+      if (moveToStart) {
+        ctx.moveTo(prevX, prevY);
+      } else {
+        ctx.lineTo(prevX, prevY);
+      }
+      for (let x = step; x <= this.worldWidth + step; x += step) {
+        const curX = Math.min(x, this.worldWidth);
+        const curY = getYAtX(curX);
+        const midX = (prevX + curX) * 0.5;
+        const midY = (prevY + curY) * 0.5;
+        ctx.quadraticCurveTo(prevX, prevY, midX, midY);
+        prevX = curX;
+        prevY = curY;
+      }
+      ctx.lineTo(prevX, prevY);
     }
 
     getSurfaceYAt(x) {
@@ -129,6 +175,14 @@ window.FloodEscape = window.FloodEscape || {};
           );
         }
         this.surfaceY = Math.max(this.minY, this.surfaceY - this.currentSpeed * dt);
+      }
+
+      // Update interactive surface ripples
+      for (let i = this.ripples.length - 1; i >= 0; i--) {
+        this.ripples[i].age += dt;
+        if (this.ripples[i].age >= this.ripples[i].maxAge) {
+          this.ripples.splice(i, 1);
+        }
       }
 
       // Update ambient underwater bubbles
@@ -174,8 +228,12 @@ window.FloodEscape = window.FloodEscape || {};
       const inWater = submergedRatio > 0.04;
       if (inWater && !this.wasPlayerInWater) {
         this.spawnSplash(centerX, localSurface, 16, 1.15);
+        this.addRipple(centerX, 12);
+      } else if (!inWater && this.wasPlayerInWater) {
+        this.addRipple(centerX, 7);
       } else if (inWater && this.playerSplashCooldown <= 0 && Math.abs(player.vx) > 20) {
         this.spawnSplash(centerX, localSurface, 4, 0.55);
+        this.addRipple(centerX, 5);
         this.playerSplashCooldown = 0.16;
       }
       if (inWater && Math.random() < dt * 10) {
@@ -221,24 +279,22 @@ window.FloodEscape = window.FloodEscape || {};
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(0, visibleBottom);
-      for (let x = 0; x <= this.worldWidth + step; x += step) {
-        const backWave =
-          Math.sin(x * 0.018 - this.waveTime * 2.5 + 1.2) * 5.2 +
-          Math.cos(x * 0.036 + this.waveTime * 1.9) * 2.5;
-        ctx.lineTo(x, this.surfaceY - 3 + backWave);
-      }
+      const getBackY = (x) =>
+        this.surfaceY -
+        3 +
+        Math.sin(x * 0.018 - this.waveTime * 2.5 + 1.2) * 5.2 +
+        Math.cos(x * 0.036 + this.waveTime * 1.9) * 2.5;
+      this._traceSmoothWave(ctx, step, getBackY, false);
       ctx.lineTo(this.worldWidth, visibleBottom);
       ctx.closePath();
       ctx.fillStyle = 'rgba(14, 116, 144, 0.45)';
       ctx.fill();
 
       // Main floodwater body
+      const getFrontY = (x) => this.getSurfaceYAt(x);
       ctx.beginPath();
       ctx.moveTo(0, visibleBottom);
-      for (let x = 0; x <= this.worldWidth + step; x += step) {
-        const y = this.getSurfaceYAt(x);
-        ctx.lineTo(x, y);
-      }
+      this._traceSmoothWave(ctx, step, getFrontY, false);
       ctx.lineTo(this.worldWidth, visibleBottom);
       ctx.closePath();
 
@@ -284,11 +340,7 @@ window.FloodEscape = window.FloodEscape || {};
 
       // Bright glowing foam crest along front surface
       ctx.beginPath();
-      for (let x = 0; x <= this.worldWidth + step; x += step) {
-        const y = this.getSurfaceYAt(x);
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
+      this._traceSmoothWave(ctx, step, getFrontY, true);
       ctx.strokeStyle = 'rgba(207, 250, 254, 0.92)';
       ctx.lineWidth = 3;
       ctx.shadowColor = '#22d3ee';
