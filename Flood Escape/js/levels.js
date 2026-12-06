@@ -18,7 +18,8 @@ window.FloodEscape = window.FloodEscape || {};
         minY: 80,
         baseSpeed: 21,
         maxSpeed: 32,
-        accelPerSec: 0.15
+        accelPerSec: 0.15,
+        graceDuration: 1.5
       },
       floors: [
         { y: 2420, label: 'B1 — PUMP ROOM' },
@@ -142,9 +143,10 @@ window.FloodEscape = window.FloodEscape || {};
       water: {
         startY: 3090,
         minY: 80,
-        baseSpeed: 20,
-        maxSpeed: 33,
-        accelPerSec: 0.14
+        baseSpeed: 23,
+        maxSpeed: 37,
+        accelPerSec: 0.17,
+        graceDuration: 1.5
       },
       floors: [
         { y: 3010, label: 'B2 — FLOODED ATRIUM' },

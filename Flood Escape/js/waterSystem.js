@@ -14,6 +14,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.baseSpeed = 24;
       this.maxSpeed = 38;
       this.accelPerSec = 0.25;
+      this.graceDuration = 1.5;
       this.currentSpeed = 24;
       this.elapsed = 0;
       this.waveTime = 0;
@@ -35,7 +36,8 @@ window.FloodEscape = window.FloodEscape || {};
       this.baseSpeed = config.baseSpeed;
       this.maxSpeed = config.maxSpeed;
       this.accelPerSec = config.accelPerSec || 0;
-      this.currentSpeed = this.baseSpeed;
+      this.graceDuration = config.graceDuration !== undefined ? config.graceDuration : 1.5;
+      this.currentSpeed = this.graceDuration > 0 ? this.baseSpeed * 0.35 : this.baseSpeed;
       this.elapsed = 0;
       this.waveTime = 0;
       this.active = true;
@@ -116,10 +118,16 @@ window.FloodEscape = window.FloodEscape || {};
 
       if (isRising && this.active) {
         this.elapsed += dt;
-        this.currentSpeed = Math.min(
-          this.maxSpeed,
-          this.baseSpeed + this.elapsed * this.accelPerSec
-        );
+        if (this.graceDuration > 0 && this.elapsed < this.graceDuration) {
+          const ramp = 0.35 + 0.65 * (this.elapsed / this.graceDuration);
+          this.currentSpeed = this.baseSpeed * ramp;
+        } else {
+          const postGrace = Math.max(0, this.elapsed - this.graceDuration);
+          this.currentSpeed = Math.min(
+            this.maxSpeed,
+            this.baseSpeed + postGrace * this.accelPerSec
+          );
+        }
         this.surfaceY = Math.max(this.minY, this.surfaceY - this.currentSpeed * dt);
       }
 
@@ -190,6 +198,7 @@ window.FloodEscape = window.FloodEscape || {};
         gapPx,
         gapMeters: gapPx / 40,
         waterHeightMeters: Math.max(0, (this.startY - this.surfaceY) / 40),
+        riseSpeedMetersPerSec: this.currentSpeed / 40,
         submergedRatio,
         inWater,
         isDrowning,
