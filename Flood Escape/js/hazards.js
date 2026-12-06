@@ -365,13 +365,19 @@ window.FloodEscape = window.FloodEscape || {};
       this.speed = cfg.speed || 1.8;
       this.phase = cfg.phase || 0;
       this.time = 0;
+      this.dx = 0;
+      this.dy = 0;
     }
 
     update(dt) {
+      const prevX = this.x;
+      const prevY = this.y;
       this.time += dt * this.speed;
       const t = 0.5 - 0.5 * Math.cos(this.time + this.phase);
       this.x = this.startX + (this.endX - this.startX) * t;
       this.y = this.startY + (this.endY - this.startY) * t;
+      this.dx = this.x - prevX;
+      this.dy = this.y - prevY;
     }
 
     checkCollision(playerRect) {
@@ -386,15 +392,26 @@ window.FloodEscape = window.FloodEscape || {};
 
     render(ctx) {
       ctx.save();
-      // Track line
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.22)';
+      const sx = this.startX + this.w * 0.5;
+      const sy = this.startY + this.h * 0.5;
+      const ex = this.endX + this.w * 0.5;
+      const ey = this.endY + this.h * 0.5;
+
+      // Track line & bumper end-caps
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.24)';
       ctx.lineWidth = 3;
       ctx.setLineDash([6, 6]);
       ctx.beginPath();
-      ctx.moveTo(this.startX + this.w * 0.5, this.startY + this.h * 0.5);
-      ctx.lineTo(this.endX + this.w * 0.5, this.endY + this.h * 0.5);
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.55)';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
+      ctx.arc(ex, ey, 4.5, 0, Math.PI * 2);
+      ctx.fill();
 
       // Hazard body
       ctx.fillStyle = '#7f1d1d';
@@ -403,15 +420,30 @@ window.FloodEscape = window.FloodEscape || {};
       ctx.lineWidth = 2;
       ctx.strokeRect(this.x, this.y, this.w, this.h);
 
-      // Diagonal hazard stripes
+      // Caution header/footer stripes
       ctx.fillStyle = '#f59e0b';
       ctx.fillRect(this.x + 4, this.y + 4, this.w - 8, 5);
       ctx.fillRect(this.x + 4, this.y + this.h - 9, this.w - 8, 5);
 
-      // Center warning core
+      // Leading-edge direction telegraph bar
+      ctx.fillStyle = '#fecaca';
+      if (Math.abs(this.dx) >= Math.abs(this.dy)) {
+        if (this.dx > 0.04) {
+          ctx.fillRect(this.x + this.w - 4, this.y + 3, 3, this.h - 6);
+        } else if (this.dx < -0.04) {
+          ctx.fillRect(this.x + 1, this.y + 3, 3, this.h - 6);
+        }
+      } else if (this.dy > 0.04) {
+        ctx.fillRect(this.x + 3, this.y + this.h - 4, this.w - 6, 3);
+      } else if (this.dy < -0.04) {
+        ctx.fillRect(this.x + 3, this.y + 1, this.w - 6, 3);
+      }
+
+      // Pulsing center warning core
+      const coreR = 4.2 + 1.6 * Math.abs(Math.sin(this.time * 3.5));
       ctx.fillStyle = '#fca5a5';
       ctx.beginPath();
-      ctx.arc(this.x + this.w * 0.5, this.y + this.h * 0.5, 5, 0, Math.PI * 2);
+      ctx.arc(this.x + this.w * 0.5, this.y + this.h * 0.5, coreR, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
