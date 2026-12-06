@@ -8,12 +8,14 @@ window.FloodEscape = window.FloodEscape || {};
       this.ctx = null;
       this.masterGain = null;
       this.musicGain = null;
+      this.musicFilter = null;
       this.sfxGain = null;
       this.noiseBuffer = null;
 
       this.currentTrack = null;
       this.musicTimer = null;
       this.musicStep = 0;
+      this.musicPaused = false;
       this.warningCooldown = 0;
       this.zapCooldown = 0;
     }
@@ -32,9 +34,14 @@ window.FloodEscape = window.FloodEscape || {};
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
       this.musicGain = this.ctx.createGain();
+      this.musicFilter = this.ctx.createBiquadFilter();
+      this.musicFilter.type = 'lowpass';
+      this.musicFilter.frequency.value = 950;
+      this.musicFilter.Q.value = 0.9;
       this.sfxGain = this.ctx.createGain();
 
-      this.musicGain.connect(this.masterGain);
+      this.musicGain.connect(this.musicFilter);
+      this.musicFilter.connect(this.masterGain);
       this.sfxGain.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
 
@@ -58,8 +65,14 @@ window.FloodEscape = window.FloodEscape || {};
       const s = this.storage.getSettings();
       const now = this.ctx.currentTime;
       this.masterGain.gain.setTargetAtTime(s.muted ? 0 : 1, now, 0.02);
-      this.musicGain.gain.setTargetAtTime(s.musicVolume * 0.45, now, 0.03);
+      const musicTarget = this.musicPaused ? 0 : s.musicVolume * 0.45;
+      this.musicGain.gain.setTargetAtTime(musicTarget, now, 0.03);
       this.sfxGain.gain.setTargetAtTime(s.sfxVolume * 0.75, now, 0.03);
+    }
+
+    setMusicPaused(paused) {
+      this.musicPaused = Boolean(paused);
+      this.applySettings();
     }
 
     _tone(freq, dur, type = 'sine', vol = 0.25, dest = 'sfx', endFreq = null, delay = 0) {
@@ -177,6 +190,12 @@ window.FloodEscape = window.FloodEscape || {};
       this._tone(310, 0.09, 'sawtooth', 0.08 * gain, 'sfx', 140);
     }
 
+    playShutterUnlock() {
+      if (!this.ctx) return;
+      this._noise(0.24, 900, 0.16, 1.3);
+      this._tone(160, 0.16, 'triangle', 0.2, 'sfx', 240, 0.04);
+    }
+
     update(dt) {
       if (this.warningCooldown > 0) {
         this.warningCooldown = Math.max(0, this.warningCooldown - dt);
@@ -201,7 +220,7 @@ window.FloodEscape = window.FloodEscape || {};
       const menuNotes = [110, 0, 164.8, 0, 130.8, 0, 146.8, 0];
 
       this.musicTimer = window.setInterval(() => {
-        if (!this.ctx || this.ctx.state !== 'running') return;
+        if (!this.ctx || this.ctx.state !== 'running' || this.musicPaused) return;
         const step = this.musicStep % 8;
         this.musicStep++;
 

@@ -96,6 +96,14 @@ window.FloodEscape = window.FloodEscape || {};
       this.state = nextState;
       this.input.clearAll();
 
+      const shouldPauseMusic =
+        nextState === 'PAUSED' ||
+        nextState === 'DROWNING' ||
+        nextState === 'DEAD' ||
+        nextState === 'GAME_OVER' ||
+        (nextState === 'SETTINGS' && this.settingsReturnState === 'PAUSED');
+      this.audio.setMusicPaused(shouldPauseMusic);
+
       if (nextState === 'PLAYING') {
         this.ui.showScreen('PLAYING');
         this.audio.startMusic(this.currentLevelId === 2 ? 'level2' : 'level1');
@@ -278,6 +286,7 @@ window.FloodEscape = window.FloodEscape || {};
       }
 
       // Check objectives & escape
+      const prevOpenCount = this.objectives.lockedBarriers.filter((b) => b.open).length;
       const objEvents = this.objectives.update(dt, this.player.getRect());
       for (const completed of objEvents.completedObjectives) {
         this.score.awardObjective(350);
@@ -288,6 +297,10 @@ window.FloodEscape = window.FloodEscape || {};
           color: '#34d399',
           life: 2.2
         };
+      }
+      const newOpenCount = this.objectives.lockedBarriers.filter((b) => b.open).length;
+      if (newOpenCount > prevOpenCount) {
+        this.audio.playShutterUnlock();
       }
 
       if (objEvents.reachedEscape) {
@@ -370,7 +383,7 @@ window.FloodEscape = window.FloodEscape || {};
 
       this.terminalTimer -= dt;
       if (this.terminalTimer <= 0) {
-        this.state = 'GAME_OVER';
+        this.setState('GAME_OVER');
         this.ui.showGameOver(
           this.failReason,
           this.score.score,
