@@ -33,6 +33,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.dropThroughTimer = 0;
       this.ridingPlatform = null;
       this.inWater = false;
+      this.jumpCutApplied = false;
 
       // Animation state
       this.animState = 'idle'; // idle | walk | run | jump | fall | climb | land | drown | dead | victory
@@ -56,6 +57,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.dropThroughTimer = 0;
       this.ridingPlatform = null;
       this.inWater = false;
+      this.jumpCutApplied = false;
       this.animState = 'idle';
       this.animTime = 0;
       this.landTimer = 0;
@@ -191,19 +193,31 @@ window.FloodEscape = window.FloodEscape || {};
           this.ridingPlatform = null;
           this.jumpBufferTimer = 0;
           this.coyoteTimer = 0;
+          this.jumpCutApplied = false;
           this.squashX = 0.8;
           this.squashY = 1.24;
           this._spawnDust(5, -25);
           if (audio) audio.playJump();
         }
 
-        // Variable jump height cut on release
-        if (!input.isJumpHeld() && this.vy < -220) {
-          this.vy *= Math.pow(0.42, dt * 12);
+        // Variable jump height cut on release + apex hang control
+        const jumpCutFloor = this.jumpVelocity * (this.inWater ? 0.32 : 0.35);
+        if (!input.isJumpHeld() && this.vy < 0) {
+          this.jumpCutApplied = true;
+          if (this.vy < jumpCutFloor) {
+            this.vy *= Math.pow(0.32, dt * 14);
+          }
+        }
+
+        let gravityScale = 1.0;
+        if (this.jumpCutApplied && this.vy < 0) {
+          gravityScale = 1.35;
+        } else if (!this.onGround && input.isJumpHeld() && Math.abs(this.vy) < 95) {
+          gravityScale = 0.72;
         }
 
         // Gravity
-        this.vy = Math.min(this.maxFallSpeed, this.vy + this.gravity * dt);
+        this.vy = Math.min(this.maxFallSpeed, this.vy + this.gravity * gravityScale * dt);
       }
 
       // Move X & resolve solid walls
