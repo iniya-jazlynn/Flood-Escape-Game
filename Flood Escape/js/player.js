@@ -104,6 +104,8 @@ window.FloodEscape = window.FloodEscape || {};
         this.ladderRegrabCooldown = Math.max(0, this.ladderRegrabCooldown - dt);
       }
 
+      const preMoveX = this.x;
+
       // Carry player with moving platform if standing on one
       if (this.onGround && this.ridingPlatform) {
         this.x += this.ridingPlatform.dx;
@@ -282,11 +284,21 @@ window.FloodEscape = window.FloodEscape || {};
 
       for (const s of world.solids) {
         if (aabbOverlap(this.getRect(), s)) {
-          if (this.vx > 0) {
+          const prevRight = preMoveX + this.w;
+          if (prevRight <= s.x + 2 || this.vx > 0) {
             this.x = s.x - this.w;
             this.vx = 0;
-          } else if (this.vx < 0) {
+          } else if (preMoveX >= s.x + s.w - 2 || this.vx < 0) {
             this.x = s.x + s.w;
+            this.vx = 0;
+          } else {
+            const pushLeft = this.x + this.w - s.x;
+            const pushRight = s.x + s.w - this.x;
+            if (pushLeft <= pushRight) {
+              this.x = s.x - this.w;
+            } else {
+              this.x = s.x + s.w;
+            }
             this.vx = 0;
           }
         }
@@ -294,6 +306,7 @@ window.FloodEscape = window.FloodEscape || {};
 
       // Move Y & resolve solids + platforms
       const wasOnGround = this.onGround;
+      const prevTop = this.y;
       const prevBottom = this.y + this.h;
       this.y += this.vy * dt;
       this.onGround = false;
@@ -305,19 +318,53 @@ window.FloodEscape = window.FloodEscape || {};
         if (this.vy < 0) this.vy = 0;
       }
 
-      // Solid walls/floors
+      // Solid walls/floors with anti-teleport overlap resolution & ceiling corner nudge
       for (const s of world.solids) {
-        if (aabbOverlap(this.getRect(), s)) {
-          if (this.vy >= 0) {
-            this.y = s.y - this.h;
-            if (!wasOnGround && this.vy > 180) {
-              this._onLand(audio);
+        if (!aabbOverlap(this.getRect(), s)) continue;
+
+        if (prevBottom <= s.y + 4 && this.vy >= 0) {
+          this.y = s.y - this.h;
+          if (!wasOnGround && this.vy > 180) {
+            this._onLand(audio);
+          }
+          this.vy = 0;
+          this.onGround = true;
+        } else if (prevTop >= s.y + s.h - 4 && this.vy <= 0) {
+          // Forgiving corner nudge when grazing a ceiling edge while jumping
+          const nudgeTol = 7;
+          const leftGraze = this.x + this.w - s.x;
+          const rightGraze = s.x + s.w - this.x;
+          let nudged = false;
+          if (this.vy < 0 && leftGraze > 0 && leftGraze <= nudgeTol) {
+            const testX = clamp(s.x - this.w, world.leftWall, world.rightWall - this.w);
+            const testRect = { x: testX, y: this.y, w: this.w, h: this.h };
+            if (!world.solids.some((other) => other !== s && aabbOverlap(testRect, other))) {
+              this.x = testX;
+              nudged = true;
             }
-            this.vy = 0;
-            this.onGround = true;
-          } else if (this.vy < 0) {
+          } else if (this.vy < 0 && rightGraze > 0 && rightGraze <= nudgeTol) {
+            const testX = clamp(s.x + s.w, world.leftWall, world.rightWall - this.w);
+            const testRect = { x: testX, y: this.y, w: this.w, h: this.h };
+            if (!world.solids.some((other) => other !== s && aabbOverlap(testRect, other))) {
+              this.x = testX;
+              nudged = true;
+            }
+          }
+          if (!nudged) {
             this.y = s.y + s.h;
             this.vy = 0;
+          }
+        } else {
+          // Embedded fallback: resolve toward nearest vertical face to prevent barrier teleportation
+          const overlapTop = this.y + this.h - s.y;
+          const overlapBottom = s.y + s.h - this.y;
+          if (overlapTop <= overlapBottom) {
+            this.y = s.y - this.h;
+            if (this.vy > 0) this.vy = 0;
+            this.onGround = true;
+          } else {
+            this.y = s.y + s.h;
+            if (this.vy < 0) this.vy = 0;
           }
         }
       }
