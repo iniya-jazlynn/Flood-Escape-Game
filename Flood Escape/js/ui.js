@@ -152,6 +152,7 @@ window.FloodEscape = window.FloodEscape || {};
       const showHud =
         stateName === 'PLAYING' ||
         stateName === 'PAUSED' ||
+        stateName === 'ESCAPING' ||
         stateName === 'DROWNING' ||
         stateName === 'DEAD';
       this.hudEl.classList.toggle('hidden', !showHud);

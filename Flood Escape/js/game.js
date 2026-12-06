@@ -30,6 +30,8 @@ window.FloodEscape = window.FloodEscape || {};
       this.shakeTimer = 0;
       this.shakeMagnitude = 0;
       this.terminalTimer = 0;
+      this.escapeTimer = 0;
+      this.escapeWaterGapPx = 0;
       this.failReason = '';
       this.menuAnimTime = 0;
       this.lastWaterStatus = null;
@@ -119,6 +121,8 @@ window.FloodEscape = window.FloodEscape || {};
       );
       this.shakeTimer = 0;
       this.terminalTimer = 0;
+      this.escapeTimer = 0;
+      this.escapeWaterGapPx = 0;
       this.failReason = '';
       this.bannerToast = null;
 
@@ -186,6 +190,8 @@ window.FloodEscape = window.FloodEscape || {};
 
       if (this.state === 'PLAYING') {
         this._updatePlaying(dt);
+      } else if (this.state === 'ESCAPING') {
+        this._updateEscaping(dt);
       } else if (this.state === 'DROWNING' || this.state === 'DEAD') {
         this._updateTerminalFail(dt);
       } else if (this.state === 'LEVEL_COMPLETE' || this.state === 'GAME_COMPLETE') {
@@ -276,7 +282,7 @@ window.FloodEscape = window.FloodEscape || {};
       }
 
       if (objEvents.reachedEscape) {
-        this._completeLevel(waterStatus.gapPx);
+        this._beginEscape(waterStatus.gapPx);
         return;
       }
 
@@ -333,8 +339,35 @@ window.FloodEscape = window.FloodEscape || {};
       }
     }
 
-    _completeLevel(waterGapPx) {
+    _beginEscape(waterGapPx) {
       this.audio.playLevelComplete();
+      this.escapeWaterGapPx = waterGapPx;
+      this.escapeTimer = 0.72;
+      this.objectives.extracting = true;
+      this.bannerToast = { text: 'EXTRACTION INITIATED!', color: '#34d399', life: 0.72 };
+      this.setState('ESCAPING');
+    }
+
+    _updateEscaping(dt) {
+      this.water.update(dt, false);
+      this.objectives.update(dt, this.player.getRect());
+      this.player.updateTerminalAnim(dt, 'victory');
+
+      if (this.objectives.escapeZone) {
+        const targetX =
+          this.objectives.escapeZone.x +
+          this.objectives.escapeZone.w * 0.5 -
+          this.player.w * 0.5;
+        this.player.x = lerp(this.player.x, targetX, Math.min(1, dt * 8));
+      }
+
+      this.escapeTimer -= dt;
+      if (this.escapeTimer <= 0) {
+        this._completeLevel(this.escapeWaterGapPx);
+      }
+    }
+
+    _completeLevel(waterGapPx) {
       this.score.awardLevelComplete(this.currentLevelId, waterGapPx, this.level.parTimeSec);
       const finalScore = this.score.score;
       const finalTime = this.score.elapsedTime;
@@ -385,7 +418,7 @@ window.FloodEscape = window.FloodEscape || {};
       }
 
       // Render checkpoint/objective toast banner
-      if (this.bannerToast && this.state === 'PLAYING') {
+      if (this.bannerToast && (this.state === 'PLAYING' || this.state === 'ESCAPING')) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, this.bannerToast.life);
         ctx.font = 'bold 16px "Segoe UI", sans-serif';

@@ -12,6 +12,8 @@ window.FloodEscape = window.FloodEscape || {};
       this.pulseTime = 0;
       this.floatingTexts = [];
       this.activationEffects = [];
+      this.escapeOpenProgress = 0;
+      this.extracting = false;
     }
 
     configure(levelData) {
@@ -28,6 +30,8 @@ window.FloodEscape = window.FloodEscape || {};
       this.pulseTime = 0;
       this.floatingTexts = [];
       this.activationEffects = [];
+      this.escapeOpenProgress = 0;
+      this.extracting = false;
     }
 
     areAllObjectivesComplete() {
@@ -50,6 +54,9 @@ window.FloodEscape = window.FloodEscape || {};
         if (b.open && b.openProgress < 1) {
           b.openProgress = Math.min(1, b.openProgress + dt * 2.4);
         }
+      }
+      if (this.isEscapeUnlocked() && this.escapeOpenProgress < 1) {
+        this.escapeOpenProgress = Math.min(1, this.escapeOpenProgress + dt * 2.2);
       }
 
       // Update activation rings & sparks
@@ -323,13 +330,29 @@ window.FloodEscape = window.FloodEscape || {};
         ctx.lineWidth = 3;
         ctx.strokeRect(ez.x, ez.y, ez.w, ez.h);
 
-        // Inner door glow
+        // Inner door glow & animated hatch leaves
         if (unlocked) {
           const grad = ctx.createLinearGradient(ez.x, ez.y, ez.x, ez.y + ez.h);
-          grad.addColorStop(0, 'rgba(52, 211, 153, 0.75)');
-          grad.addColorStop(1, 'rgba(6, 182, 212, 0.5)');
+          grad.addColorStop(0, 'rgba(52, 211, 153, 0.8)');
+          grad.addColorStop(1, 'rgba(6, 182, 212, 0.55)');
           ctx.fillStyle = grad;
           ctx.fillRect(ez.x + 5, ez.y + 5, ez.w - 10, ez.h - 10);
+
+          // Sliding hatch leaves parting outward
+          const leafW = Math.max(0, ((ez.w - 10) * 0.5) * (1 - this.escapeOpenProgress));
+          if (leafW > 0.5) {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(ez.x + 5, ez.y + 5, leafW, ez.h - 10);
+            ctx.fillRect(ez.x + ez.w - 5 - leafW, ez.y + 5, leafW, ez.h - 10);
+          }
+
+          if (this.extracting) {
+            const beamGrad = ctx.createLinearGradient(ez.x, ez.y - 60, ez.x, ez.y + ez.h);
+            beamGrad.addColorStop(0, 'rgba(110, 231, 183, 0)');
+            beamGrad.addColorStop(1, 'rgba(110, 231, 183, 0.55)');
+            ctx.fillStyle = beamGrad;
+            ctx.fillRect(ez.x + 4, ez.y - 60, ez.w - 8, ez.h + 60);
+          }
         } else {
           ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
           ctx.fillRect(ez.x + 5, ez.y + 5, ez.w - 10, ez.h - 10);
