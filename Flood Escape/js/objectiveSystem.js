@@ -11,6 +11,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.lockedBarriers = [];
       this.pulseTime = 0;
       this.floatingTexts = [];
+      this.activationEffects = [];
     }
 
     configure(levelData) {
@@ -21,10 +22,12 @@ window.FloodEscape = window.FloodEscape || {};
       this.escapeZone = levelData.escapeZone ? { ...levelData.escapeZone } : null;
       this.lockedBarriers = (levelData.lockedBarriers || []).map((b) => ({
         ...b,
-        open: false
+        open: false,
+        openProgress: 0
       }));
       this.pulseTime = 0;
       this.floatingTexts = [];
+      this.activationEffects = [];
     }
 
     areAllObjectivesComplete() {
@@ -41,6 +44,29 @@ window.FloodEscape = window.FloodEscape || {};
 
     update(dt, playerRect) {
       this.pulseTime += dt;
+
+      // Animate unlocking shutters
+      for (const b of this.lockedBarriers) {
+        if (b.open && b.openProgress < 1) {
+          b.openProgress = Math.min(1, b.openProgress + dt * 2.4);
+        }
+      }
+
+      // Update activation rings & sparks
+      for (let i = this.activationEffects.length - 1; i >= 0; i--) {
+        const fx = this.activationEffects[i];
+        fx.life -= dt;
+        if (fx.life <= 0) {
+          this.activationEffects.splice(i, 1);
+          continue;
+        }
+        fx.radius += 110 * dt;
+        for (const sp of fx.sparks) {
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.vy += 240 * dt;
+        }
+      }
 
       // Update floating feedback texts
       for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
@@ -67,6 +93,27 @@ window.FloodEscape = window.FloodEscape || {};
             text: obj.bannerText || `${obj.label} ACTIVATED!`,
             color: '#34d399',
             life: 1.8
+          });
+
+          const sparks = [];
+          for (let s = 0; s < 10; s++) {
+            const ang = (Math.PI * 2 * s) / 10 + Math.random() * 0.3;
+            const spd = 65 + Math.random() * 90;
+            sparks.push({
+              x: obj.x + obj.w * 0.5,
+              y: obj.y + obj.h * 0.35,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 30
+            });
+          }
+          this.activationEffects.push({
+            x: obj.x + obj.w * 0.5,
+            y: obj.y + obj.h * 0.5,
+            radius: 10,
+            life: 0.55,
+            maxLife: 0.55,
+            color: obj.color || '#34d399',
+            sparks
           });
 
           // Unlock any barrier tied to this objective or all objectives
@@ -112,20 +159,35 @@ window.FloodEscape = window.FloodEscape || {};
     render(ctx) {
       const pulse = 0.5 + 0.5 * Math.sin(this.pulseTime * 5);
 
-      // Render locked/unlocked security shutters
+      // Render locked & retracting security shutters
       for (const b of this.lockedBarriers) {
-        if (b.open) continue;
+        if (b.open && b.openProgress >= 1) continue;
+        const p = b.openProgress || 0;
+        const isVertical = b.h >= b.w;
         ctx.save();
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(b.x, b.y, b.w, b.h);
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(b.x, b.y, b.w, b.h);
-
-        // Lock stripes
-        ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
-        for (let sy = b.y + 8; sy < b.y + b.h - 6; sy += 16) {
-          ctx.fillRect(b.x + 3, sy, b.w - 6, 6);
+        if (isVertical) {
+          const curH = Math.max(0, b.h * (1 - p));
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(b.x, b.y, b.w, curH);
+          ctx.strokeStyle = b.open ? '#34d399' : '#f59e0b';
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(b.x, b.y, b.w, curH);
+          ctx.fillStyle = b.open ? 'rgba(52, 211, 153, 0.35)' : 'rgba(245, 158, 11, 0.35)';
+          for (let sy = b.y + 8; sy < b.y + curH - 6; sy += 16) {
+            ctx.fillRect(b.x + 3, sy, b.w - 6, 6);
+          }
+        } else {
+          // Horizontal twin sliding blast doors
+          const halfW = Math.max(0, (b.w * 0.5) * (1 - p));
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(b.x, b.y, halfW, b.h);
+          ctx.fillRect(b.x + b.w - halfW, b.y, halfW, b.h);
+          ctx.strokeStyle = b.open ? '#34d399' : '#f59e0b';
+          ctx.lineWidth = 2.5;
+          if (halfW > 1) {
+            ctx.strokeRect(b.x, b.y, halfW, b.h);
+            ctx.strokeRect(b.x + b.w - halfW, b.y, halfW, b.h);
+          }
         }
         ctx.restore();
       }
@@ -207,6 +269,26 @@ window.FloodEscape = window.FloodEscape || {};
         ctx.font = 'bold 11px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(unlocked ? 'EXIT OPEN' : 'LOCKED', ez.x + ez.w * 0.5, ez.y - 11);
+        ctx.restore();
+      }
+
+      // Render activation pulse rings & sparks
+      for (const fx of this.activationEffects) {
+        const alpha = Math.max(0, fx.life / fx.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, fx.radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = fx.color;
+        for (const sp of fx.sparks) {
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 
