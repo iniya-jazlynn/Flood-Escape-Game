@@ -28,6 +28,9 @@ window.FloodEscape = window.FloodEscape || {};
       this.wasPlayerInWater = false;
       this.maxBreath = 1.15;
       this.breath = this.maxBreath;
+      this._bodyGrad = null;
+      this._rayGrad = null;
+      this._gradCtx = null;
     }
 
     configure(config, worldWidth, worldHeight) {
@@ -291,6 +294,23 @@ window.FloodEscape = window.FloodEscape || {};
       };
     }
 
+    _ensureGradients(ctx) {
+      if (this._gradCtx === ctx && this._bodyGrad && this._rayGrad) return;
+      this._gradCtx = ctx;
+
+      const bodyGrad = ctx.createLinearGradient(0, 0, 0, 480);
+      bodyGrad.addColorStop(0, 'rgba(34, 211, 238, 0.62)');
+      bodyGrad.addColorStop(0.18, 'rgba(14, 165, 233, 0.72)');
+      bodyGrad.addColorStop(0.55, 'rgba(3, 105, 161, 0.84)');
+      bodyGrad.addColorStop(1, 'rgba(7, 36, 72, 0.93)');
+      this._bodyGrad = bodyGrad;
+
+      const rayGrad = ctx.createLinearGradient(0, 0, 90, 340);
+      rayGrad.addColorStop(0, 'rgba(103, 232, 249, 0.14)');
+      rayGrad.addColorStop(1, 'rgba(103, 232, 249, 0)');
+      this._rayGrad = rayGrad;
+    }
+
     render(ctx, cameraY, viewWidth, viewHeight) {
       const visibleTop = cameraY - 40;
       const visibleBottom = cameraY + viewHeight + 40;
@@ -299,6 +319,7 @@ window.FloodEscape = window.FloodEscape || {};
         return; // Water is entirely below viewport
       }
 
+      this._ensureGradients(ctx);
       const drawTop = Math.max(visibleTop, this.surfaceY - 24);
       const step = 16;
 
@@ -317,68 +338,72 @@ window.FloodEscape = window.FloodEscape || {};
       ctx.fillStyle = 'rgba(14, 116, 144, 0.45)';
       ctx.fill();
 
-      // Main floodwater body
-      const getFrontY = (x) => this.getSurfaceYAt(x);
-      ctx.beginPath();
-      ctx.moveTo(0, visibleBottom);
-      this._traceSmoothWave(ctx, step, getFrontY, false);
-      ctx.lineTo(this.worldWidth, visibleBottom);
-      ctx.closePath();
+      // Main floodwater body in surface-relative space for zero per-frame gradient allocations
+      ctx.save();
+      ctx.translate(0, this.surfaceY);
+      const relBottom = visibleBottom - this.surfaceY;
+      const getRelWaveY = (x) => this.getWaveOffsetAt(x);
 
-      const grad = ctx.createLinearGradient(0, this.surfaceY, 0, this.surfaceY + 480);
-      grad.addColorStop(0, 'rgba(34, 211, 238, 0.62)');
-      grad.addColorStop(0.18, 'rgba(14, 165, 233, 0.72)');
-      grad.addColorStop(0.55, 'rgba(3, 105, 161, 0.84)');
-      grad.addColorStop(1, 'rgba(7, 36, 72, 0.93)');
-      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, relBottom);
+      this._traceSmoothWave(ctx, step, getRelWaveY, false);
+      ctx.lineTo(this.worldWidth, relBottom);
+      ctx.closePath();
+      ctx.fillStyle = this._bodyGrad;
       ctx.fill();
 
-      // Underwater caustic light shafts (positive modulo wrap for all drift directions)
-      ctx.save();
+      // Underwater caustic light shafts (positive modulo wrap + cached gradient)
       ctx.clip();
       ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = this._rayGrad;
       const wrapSpan = this.worldWidth + 240;
       for (let i = 0; i < 6; i++) {
         const rawX = i * 250 + this.waveTime * 22 * (i % 2 === 0 ? 1 : -0.7);
         const baseX = (((rawX % wrapSpan) + wrapSpan) % wrapSpan) - 120;
-        const rayGrad = ctx.createLinearGradient(baseX, this.surfaceY, baseX + 90, this.surfaceY + 340);
-        rayGrad.addColorStop(0, 'rgba(103, 232, 249, 0.14)');
-        rayGrad.addColorStop(1, 'rgba(103, 232, 249, 0)');
-        ctx.fillStyle = rayGrad;
+        if (baseX > this.worldWidth + 20 || baseX + 150 < -20) continue;
+        ctx.save();
+        ctx.translate(baseX, 0);
         ctx.beginPath();
-        ctx.moveTo(baseX, this.surfaceY - 10);
-        ctx.lineTo(baseX + 58, this.surfaceY - 10);
-        ctx.lineTo(baseX + 145, this.surfaceY + 360);
-        ctx.lineTo(baseX + 35, this.surfaceY + 360);
+        ctx.moveTo(0, -10);
+        ctx.lineTo(58, -10);
+        ctx.lineTo(145, 360);
+        ctx.lineTo(35, 360);
         ctx.closePath();
         ctx.fill();
+        ctx.restore();
       }
 
-      // Ambient underwater bubbles
-      for (const b of this.ambientBubbles) {
+      // Ambient underwater bubbles culled to visible viewport
+      ctx.lineWidth = 0.8;
+      for (let i = 0; i < this.ambientBubbles.length; i++) {
+        const b = this.ambientBubbles[i];
         if (b.y < drawTop || b.y > visibleBottom) continue;
         ctx.beginPath();
-        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.arc(b.x, b.y - this.surfaceY, b.r, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(186, 230, 253, ${b.alpha})`;
         ctx.fill();
         ctx.strokeStyle = `rgba(255, 255, 255, ${b.alpha * 0.8})`;
-        ctx.lineWidth = 0.8;
         ctx.stroke();
       }
       ctx.restore();
 
-      // Bright glowing foam crest along front surface
+      // Fast two-pass glowing foam crest along front surface (avoids expensive shadowBlur)
+      const getFrontY = (x) => this.getSurfaceYAt(x);
       ctx.beginPath();
       this._traceSmoothWave(ctx, step, getFrontY, true);
-      ctx.strokeStyle = 'rgba(207, 250, 254, 0.92)';
-      ctx.lineWidth = 3;
-      ctx.shadowColor = '#22d3ee';
-      ctx.shadowBlur = 12;
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.28)';
+      ctx.lineWidth = 7;
       ctx.stroke();
-      ctx.shadowBlur = 0;
 
-      // Render splash & drown bubble particles
-      for (const p of this.splashParticles) {
+      ctx.strokeStyle = 'rgba(207, 250, 254, 0.94)';
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+
+      // Render splash & drown bubble particles culled to viewport
+      ctx.lineWidth = 1;
+      for (let i = 0; i < this.splashParticles.length; i++) {
+        const p = this.splashParticles[i];
+        if (p.y < visibleTop || p.y > visibleBottom) continue;
         const alpha = clamp(p.life / p.maxLife, 0, 1);
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
@@ -386,7 +411,6 @@ window.FloodEscape = window.FloodEscape || {};
           ctx.fillStyle = `rgba(186, 230, 253, ${alpha * 0.65})`;
           ctx.fill();
           ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.9})`;
-          ctx.lineWidth = 1;
           ctx.stroke();
         } else {
           ctx.fillStyle = `rgba(165, 243, 252, ${alpha * 0.9})`;
