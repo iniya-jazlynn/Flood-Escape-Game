@@ -148,6 +148,7 @@ window.FloodEscape = window.FloodEscape || {};
     }
 
     triggerShake(magnitude, duration) {
+      if (this.storage.getSettings().reducedMotion) return;
       this.shakeMagnitude = Math.max(this.shakeMagnitude, magnitude);
       this.shakeTimer = Math.max(this.shakeTimer, duration);
     }

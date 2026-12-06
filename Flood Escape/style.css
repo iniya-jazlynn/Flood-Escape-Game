@@ -941,3 +941,91 @@ kbd {
   padding: 5px 12px;
   border-radius: 999px;
 }
+
+/* Keyboard Focus & Accessibility */
+.btn:focus-visible,
+.hud-icon-btn:focus-visible,
+.setting-row input[type="range"]:focus-visible {
+  outline: 2px solid var(--cyan-bright);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.22);
+}
+
+/* Reduced Motion */
+body.reduced-motion #danger-vignette,
+body.reduced-motion .warning-banner,
+body.reduced-motion .water-status-pill.critical,
+body.reduced-motion .overlay-screen {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #danger-vignette,
+  .warning-banner,
+  .water-status-pill.critical,
+  .overlay-screen {
+    animation: none !important;
+  }
+}
+
+/* Responsive Layout & HUD Scaling */
+@media (max-width: 900px) {
+  #game-shell {
+    padding: 4px;
+  }
+
+  #hud {
+    padding: 8px 10px;
+  }
+
+  .hud-card {
+    padding: 5px 8px;
+  }
+
+  .objective-card {
+    min-width: 170px;
+    max-width: 240px;
+  }
+
+  .hud-water-gauge {
+    right: 8px;
+    top: 66px;
+    bottom: 34px;
+    width: 56px;
+    padding: 6px 4px;
+  }
+
+  .hud-bottom-hint {
+    font-size: 10px;
+    gap: 8px;
+  }
+
+  .level-cards,
+  .instructions-grid,
+  .credits-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .menu-panel {
+    padding: 18px 20px;
+    max-height: 92%;
+    overflow-y: auto;
+  }
+
+  .game-title {
+    font-size: 38px;
+  }
+}
+
+@media (max-height: 600px) {
+  .hud-bottom-hint {
+    display: none;
+  }
+
+  .menu-panel {
+    padding: 16px 20px;
+    gap: 12px;
+    max-height: 94%;
+    overflow-y: auto;
+  }
+}

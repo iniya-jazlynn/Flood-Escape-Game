@@ -12,7 +12,8 @@ window.FloodEscape = window.FloodEscape || {};
     settings: {
       musicVolume: 0.7,
       sfxVolume: 0.8,
-      muted: false
+      muted: false,
+      reducedMotion: false
     }
   };
 

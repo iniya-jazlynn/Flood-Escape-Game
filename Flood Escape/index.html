@@ -30,7 +30,7 @@
           </div>
 
           <div class="hud-center">
-            <div id="hud-warning-banner" class="warning-banner hidden">
+            <div id="hud-warning-banner" class="warning-banner hidden" role="status" aria-live="polite">
               <span class="warning-dot"></span>
               <span id="hud-warning-text">WATER RISING NEARBY</span>
             </div>
@@ -222,6 +222,11 @@
             <div class="setting-row toggle-row">
               <span>Mute All Audio</span>
               <button id="btn-toggle-mute" class="btn btn-toggle" aria-pressed="false">OFF</button>
+            </div>
+
+            <div class="setting-row toggle-row">
+              <span>Reduced Motion</span>
+              <button id="btn-toggle-motion" class="btn btn-toggle" aria-pressed="false">OFF</button>
             </div>
 
             <div class="setting-row toggle-row">

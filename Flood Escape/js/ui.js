@@ -49,6 +49,7 @@ window.FloodEscape = window.FloodEscape || {};
       this.valMusicVol = document.getElementById('val-music-vol');
       this.valSfxVol = document.getElementById('val-sfx-vol');
       this.btnToggleMute = document.getElementById('btn-toggle-mute');
+      this.btnToggleMotion = document.getElementById('btn-toggle-motion');
       this.btnFullscreen = document.getElementById('btn-toggle-fullscreen');
 
       this._lastObjMarkup = '';
@@ -63,6 +64,11 @@ window.FloodEscape = window.FloodEscape || {};
       this.valMusicVol.textContent = `${this.musicSlider.value}%`;
       this.valSfxVol.textContent = `${this.sfxSlider.value}%`;
       this._syncMuteButton(s.muted);
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this._syncMotionButton(Boolean(s.reducedMotion || prefersReduced));
 
       this.musicSlider.addEventListener('input', () => {
         const vol = Number(this.musicSlider.value) / 100;
@@ -86,6 +92,15 @@ window.FloodEscape = window.FloodEscape || {};
         this.audio.playUiClick();
       });
 
+      if (this.btnToggleMotion) {
+        this.btnToggleMotion.addEventListener('click', () => {
+          const nextMotion = !this.storage.getSettings().reducedMotion;
+          this.storage.updateSettings({ reducedMotion: nextMotion });
+          this._syncMotionButton(nextMotion);
+          this.audio.playUiClick();
+        });
+      }
+
       this.btnFullscreen.addEventListener('click', () => {
         this.audio.playUiClick();
         const shell = document.getElementById('stage-container');
@@ -103,11 +118,23 @@ window.FloodEscape = window.FloodEscape || {};
       this.btnToggleMute.classList.toggle('active', muted);
     }
 
+    _syncMotionButton(reduced) {
+      if (this.btnToggleMotion) {
+        this.btnToggleMotion.textContent = reduced ? 'ON' : 'OFF';
+        this.btnToggleMotion.setAttribute('aria-pressed', String(reduced));
+        this.btnToggleMotion.classList.toggle('active', reduced);
+      }
+      if (typeof document !== 'undefined' && document.body && document.body.classList) {
+        document.body.classList.toggle('reduced-motion', reduced);
+      }
+    }
+
     bindCallbacks(actions) {
       const click = (id, fn) => {
         const el = document.getElementById(id);
         if (!el) return;
         el.addEventListener('click', () => {
+          if (typeof el.blur === 'function') el.blur();
           this.audio.playUiClick();
           fn();
         });
