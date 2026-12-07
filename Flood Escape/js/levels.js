@@ -56,7 +56,7 @@ window.FloodEscape = window.FloodEscape || {};
         { x: 40, y: 2420, w: 1200, h: 80 },
         // Static obstacle: fallen pipe & concrete barriers
         { x: 350, y: 2382, w: 36, h: 38, style: 'barrier' },
-        { x: 895, y: 2050, w: 28, h: 140, style: 'wall' },
+        
         { x: 495, y: 1685, w: 26, h: 100, style: 'wall' },
         { x: 960, y: 800, w: 28, h: 95, style: 'wall' },
         { x: 990, y: 792, w: 34, h: 38, style: 'barrier' }
